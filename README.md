@@ -3,12 +3,27 @@
 > 把一个组织的「通知下发 → 各单位确认 → 落实跟踪 → 值班统计」搬到一个网页里。
 > Spring Boot + Vue 3 · 单机部署 · 无外部依赖服务
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![CI](https://github.com/LenoLeonLeon/duty-notice-system/actions/workflows/ci.yml/badge.svg)](https://github.com/LenoLeonLeon/duty-notice-system/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-21-orange)]()
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-green)]()
 [![Vue](https://img.shields.io/badge/Vue-3.5-brightgreen)]()
 
 ---
+
+<!-- TOC -->
+<details open>
+<summary><b>目录</b></summary>
+
+- [这是什么](#这是什么)
+- [功能](#功能)
+- [技术栈](#技术栈)
+- [快速开始](#快速开始)
+- [项目结构](#项目结构)
+- [设计要点](#设计要点)
+- [已知限制](#已知限制)
+
+</details>
+<!-- /TOC -->
 
 ## 这是什么
 
@@ -153,6 +168,10 @@ sql/schema.sql      建库脚本
 4. **回收站自动清理 3 天**，过期不可恢复。
 
 ---
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=LenoLeonLeon/duty-notice-system&type=Date)](https://star-history.com/#LenoLeonLeon/duty-notice-system&Date)
 
 ## 许可证
 
