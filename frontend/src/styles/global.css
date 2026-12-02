@@ -1,0 +1,866 @@
+/* ============================================================
+   值班通知系统 · 全局样式
+   字号基准（CONTRACT-ADDENDUM-v2 第 11 节上加一档，v3 微调）：
+     根 20px / 表格正文与表头 19px / 按钮·Tab·表单·输入框 19px /
+     页面主标题 26px / 卡片标题 21px / 次要说明 16px（全项目下限，不得更低）
+   全项目禁止出现小于 16px 的字号。
+   视觉规范见第 11.2 节：浅灰底 + 白卡片 + 深蓝导航 + 胶囊 Tab + 斑马纹表格。
+   ============================================================ */
+
+:root {
+  /* 品牌色（深蓝） */
+  --brand: #1f4e79;
+  --brand-dark: #17405f;
+  --brand-soft: #eaf1f8;
+
+  /* 页面与卡片 */
+  --page-bg: #f5f7fa;
+  --card-radius: 10px;
+  --card-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+
+  /* 状态标签配色（11.2 统一口径） */
+  --tag-run-bg: #eef2f7;
+  --tag-run-fg: #4a6b8a;
+  --tag-long-bg: #e8f1fb;
+  --tag-long-fg: #1f4e79;
+  --tag-short-bg: #fff3e6;
+  --tag-short-fg: #c25e00;
+  --tag-overdue-bg: #d93026;
+  --tag-overdue-fg: #ffffff;
+  --tag-done-bg: #e7f7ed;
+  --tag-done-fg: #1a7f45;
+  --tag-viewed-bg: #e6f7f9;
+  --tag-viewed-fg: #0e7490;
+
+  /* Element Plus 字号变量：base 19px / medium 20px */
+  --el-font-size-extra-small: 16px;
+  --el-font-size-small: 17px;
+  --el-font-size-base: 20px;
+  --el-font-size-medium: 21px;
+  --el-font-size-large: 21px;
+
+  --el-component-size: 42px;
+  --el-component-size-small: 36px;
+  --el-component-size-large: 48px;
+
+  /* 主题色统一到深蓝，浅色阶同步改写，避免 EP 默认亮蓝残留 */
+  --el-color-primary: #1f4e79;
+  --el-color-primary-light-3: #3f6f9b;
+  --el-color-primary-light-5: #6b93b8;
+  --el-color-primary-light-7: #a3bdd5;
+  --el-color-primary-light-8: #c8d8e6;
+  --el-color-primary-light-9: #eaf1f8;
+  --el-color-primary-dark-2: #17405f;
+}
+
+html {
+  font-size: 20px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 20px;
+  line-height: 1.75;
+  color: #1f2329;
+  background: var(--page-bg);
+  /* 数字/时间等宽对齐（11.1） */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+#app {
+  min-height: 100vh;
+}
+
+/* 内容区铺满可用宽度（用户明确要求：两侧不要留白）；只保留 24px 内边距与导航对齐 */
+.page-wrap {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 16px 24px;
+  box-sizing: border-box;
+}
+
+/* 页面主标题 26px */
+.page-title {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #1f2329;
+}
+
+/* 卡片标题 21px */
+.section-title {
+  font-size: 21px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+/* 次要说明 16px（全项目下限） */
+.muted {
+  color: #7a8290;
+  font-size: 16px;
+}
+
+.hint {
+  color: #7a8290;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.pre-wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.75;
+  font-size: 19px;
+}
+
+/* 数字与时间：等宽对齐 */
+.num,
+.node-time,
+.el-table .cell.cell-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+/* ——— 卡片：白底 + 圆角 10px + 淡阴影 ——— */
+.el-card {
+  border-radius: var(--card-radius);
+  border: 1px solid #eef1f5;
+  box-shadow: var(--card-shadow);
+}
+
+.el-card__header {
+  font-size: 21px;
+  font-weight: 700;
+  padding: 14px 18px;
+  border-bottom: 1px solid #eef1f5;
+}
+
+.el-card__body {
+  padding: 16px 18px;
+}
+
+/* ——— 表格：17px + 行高 1.75 + 单元格上下内边距 12px ——— */
+.el-table {
+  font-size: 20px;
+  --el-table-border-color: #e7ebf0;
+  --el-table-text-color: #1f2329;
+}
+
+.el-table th.el-table__cell {
+  font-size: 20px;
+  font-stretch: normal;
+  font-weight: 700;
+  color: #1f2329;
+  background: #f2f4f7;
+  white-space: nowrap;
+}
+
+.el-table td.el-table__cell {
+  font-size: 20px;
+}
+
+.el-table .el-table__cell {
+  padding: 12px 0;
+}
+/* ——— 列宽拖拽把手：表头每列之间一条可拖拽分隔线 ———
+   Element Plus 只在鼠标靠近列右边 8px 时把光标变成 col-resize，没有可见提示；
+   这里补一条常显竖线，悬浮加粗变主色，用户一眼知道这列能拖。 */
+.el-table__header th.el-table__cell {
+  position: relative;
+}
+
+.el-table__header th.el-table__cell:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  right: -1px;
+  width: 3px;
+  border-radius: 2px;
+  background: #c9d2dc;
+  pointer-events: none;
+  transition: background 0.15s ease, width 0.15s ease;
+}
+
+.el-table__header th.el-table__cell:not(:last-child):hover::after {
+  width: 4px;
+  background: var(--brand);
+}
+
+/* 填充列（无内容、弹性补位）不给把手：它不该被拖成固定宽度 */
+.el-table__header th.col-fill::after {
+  display: none;
+}
+
+.el-table .cell {
+  font-size: 20px;
+  line-height: 1.75;
+  word-break: break-word;
+}
+
+/* 增补 v2 第 20 节：Element Plus 默认给 .cell 加了 overflow:hidden + text-overflow:ellipsis，
+   列被拖窄时会静默截断文字。这里在单元格内彻底取消省略与裁切，改为整段换行完整显示。 */
+.el-table__body td .cell {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+
+/* 表头不换行：窄列（如 62px 的序号）也不会竖排 */
+.el-table th .cell {
+  white-space: nowrap;
+}
+
+/* 斑马纹：隔行 #fafbfc */
+.el-table__body tr.el-table__row--striped > td.el-table__cell {
+  background: #fafbfc;
+}
+
+/* 悬浮行浅蓝底 */
+.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+  background: #eaf3fc;
+}
+
+/* ——— 按钮 / Tab / 表单 / 输入框：19px ——— */
+.el-button {
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.el-button.is-link,
+.el-button.is-text,
+.el-button.is-link > span,
+.el-button.is-text > span {
+  font-size: 19px;
+}
+
+.el-button--large {
+  font-size: 20px;
+}
+
+/* 操作列按钮：高度 40px / 最小宽度 88px（点击区域加大） */
+.el-button.op-btn {
+  height: 40px;
+  min-width: 88px;
+  padding: 0 16px;
+  font-size: 19px;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.el-form-item__label {
+  font-size: 19px;
+  color: #333a45;
+}
+
+.el-input__inner,
+.el-textarea__inner,
+.el-select__placeholder,
+.el-select__selected-item,
+.el-radio__label,
+.el-checkbox__label,
+.el-radio-button__inner,
+.el-date-editor .el-range-input,
+.el-date-editor .el-range-separator {
+  font-size: 19px;
+}
+
+.el-input__inner,
+.el-textarea__inner {
+  line-height: 1.6;
+}
+
+.el-form-item {
+  margin-bottom: 20px;
+}
+
+.el-radio-button__inner {
+  padding: 10px 20px;
+}
+
+.el-tabs__item {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.el-tag {
+  font-size: 16px;
+  line-height: 1.6;
+  padding: 2px 10px;
+  height: auto;
+  border-radius: 999px;
+}
+
+.el-tag--small {
+  font-size: 16px;
+  height: auto;
+  padding: 1px 9px;
+}
+
+.el-pagination {
+  font-size: 19px;
+}
+
+.el-pagination button,
+.el-pager li {
+  font-size: 19px;
+  min-width: 36px;
+}
+
+.el-pagination .el-select .el-input .el-input__inner {
+  font-size: 19px;
+}
+
+.el-pagination__jump,
+.el-pagination__total {
+  font-size: 19px;
+}
+
+.el-message {
+  font-size: 19px;
+}
+
+.el-message-box {
+  font-size: 19px;
+}
+
+.el-message-box__message {
+  font-size: 19px;
+  line-height: 1.75;
+}
+
+.el-message-box__title {
+  font-size: 21px;
+}
+
+.el-dialog__title {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.el-dialog__body {
+  font-size: 19px;
+}
+
+.el-alert {
+  font-size: 19px;
+}
+
+.el-alert__title {
+  font-size: 19px;
+}
+
+.el-alert__description {
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.el-empty__description {
+  font-size: 19px;
+}
+
+.el-descriptions__label,
+.el-descriptions__content {
+  font-size: 19px;
+}
+
+.el-tooltip__popper,
+.el-popper {
+  font-size: 18px;
+}
+
+/* ——— 状态标签统一配色（11.2） ——— */
+.tag-run,
+.tag-long,
+.tag-short,
+.tag-done,
+.tag-viewed,
+.tag-overdue {
+  display: inline-flex;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.6;
+  padding: 2px 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.tag-run {
+  background: var(--tag-run-bg);
+  color: var(--tag-run-fg);
+  border-color: #d7e0ea;
+}
+
+.tag-long {
+  background: var(--tag-long-bg);
+  color: var(--tag-long-fg);
+  border-color: #bdd6ec;
+}
+
+.tag-short {
+  background: var(--tag-short-bg);
+  color: var(--tag-short-fg);
+  border-color: #ffd8a8;
+}
+
+.tag-done {
+  background: var(--tag-done-bg);
+  color: var(--tag-done-fg);
+  border-color: #b7e3c7;
+}
+
+.tag-viewed {
+  background: var(--tag-viewed-bg);
+  color: var(--tag-viewed-fg);
+  border-color: #b3e4ec;
+}
+
+.tag-overdue {
+  background: var(--tag-overdue-bg);
+  color: var(--tag-overdue-fg);
+  border-color: var(--tag-overdue-bg);
+}
+
+/* 「有改动」标签（增补 v2 第 32.4 节）：要醒目 —— 红底白字 + 轻微呼吸，打开详情后消失 */
+.tag-changed {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.6;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: #fff;
+  background: #e8471f;
+  border: 1px solid #e8471f;
+  white-space: nowrap;
+  box-shadow: 0 0 0 3px rgba(232, 71, 31, 0.14);
+}
+
+/* 标红：时间文字 #d93026 加粗 + 浅红底胶囊（11.2） */
+.node-flag {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
+  box-sizing: border-box;
+  font-size: 19px;
+  font-weight: 700;
+  color: #d93026;
+  background: #fff1f0;
+  border-radius: 8px;
+  padding: 2px 10px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.node-time {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.6;
+  /* 日期不许被拆成「2026-11-\n13」：只在空格处换行 */
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+/* 详情页节点列表里的标红文字（与列表的胶囊式标红同色） */
+.node-red {
+  color: #d93026;
+  font-weight: 700;
+}
+
+/* 正文/备注里「涉及时间」的片段自动标红：红字 + 加粗，不加背景色块 */
+.t-red {
+  color: #d93026;
+  font-weight: 700;
+}
+
+/* highlight（提醒未消）：整行浅黄底 #fffbe6 + 左侧 4px 橙色竖条 */
+.el-table__body tr.row-highlight > td.el-table__cell,
+.el-table__body tr.row-highlight.el-table__row--striped > td.el-table__cell {
+  background: #fffbe6 !important;
+}
+
+.el-table__body tr.row-highlight > td.el-table__cell:first-child {
+  box-shadow: inset 4px 0 0 0 #e6900a;
+}
+
+.el-table--enable-row-hover .el-table__body tr.row-highlight:hover > td.el-table__cell {
+  background: #fff6d6 !important;
+}
+
+/* 置顶行（增补 v2 第 25.4 节）：左侧深蓝 4px 竖条 + 极浅蓝底，与 highlight 的橙色竖条区分 */
+.el-table__body tr.row-pinned > td.el-table__cell {
+  box-shadow: none;
+}
+
+.el-table__body tr.row-pinned > td.el-table__cell:first-child {
+  box-shadow: inset 4px 0 0 0 #1f4e79;
+}
+
+/* 「置顶」小标签：行首标记，深蓝底白字，远距离也认得出 */
+.tag-pin {
+  display: inline-block;
+  background: #1f4e79;
+  color: #fff;
+  border-radius: 6px;
+  padding: 0 8px;
+  margin-right: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.6;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+/* 新增后定位高亮 */
+.el-table .row-focus > td.el-table__cell {
+  animation: focus-flash 1.2s ease-in-out 3;
+}
+
+@keyframes focus-flash {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+  50% {
+    background-color: #d9ecff;
+  }
+}
+
+/* ——— 列头排序控件 ——— */
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.th-sort .arrows {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #b8c0cc;
+}
+
+.th-sort .arrows .arw {
+  display: block;
+}
+
+.th-sort .arrows .on {
+  color: var(--brand);
+}
+
+/* 默认态（按录入时间）：双箭头保持中性灰，另给「默认」小标，与升/降序一眼区分 */
+.th-sort .arrows.neutral {
+  color: #c8cfd8;
+}
+
+.th-sort .sort-default {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--tag-long-fg);
+  background: var(--tag-long-bg);
+  border: 1px solid #bdd6ec;
+  border-radius: 999px;
+  padding: 0 8px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* 排序状态提示（列表状态行） */
+.sort-hint {
+  font-size: 16px;
+  color: #1f4e79;
+  background: var(--brand-soft);
+  border: 1px solid #c8d8e6;
+  border-radius: 999px;
+  padding: 1px 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+
+/* 备注列（详细模式下被压窄）：普通灰字，内容完整换行（增补 v2 第 20 节取消所有截断） */
+.el-table .cell-note .cell .note-clamp,
+.el-table .cell-note .cell .note-cell > div,
+.el-table .cell-note .cell .note-cell > span {
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.65;
+  color: #4e5969;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* ——— 详细模式「通知内容」列：正文主体，19px 近黑、完整展开（20 节取消 6 行截断） ——— */
+.content-snippet {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.8;
+  color: #1f2329;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: default;
+}
+
+/* 通知内容列单元格：让正文吃满列宽 */
+.el-table .cell-content .cell {
+  padding: 0 12px;
+}
+
+/* 悬浮看全文的浮层（teleport 到 body，必须是全局样式） */
+.el-popper.content-tooltip {
+  max-width: 880px;
+  background: #ffffff;
+  color: #1f2329;
+  border: 1px solid #e3e8ee;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  padding: 14px 18px;
+  line-height: 1.8;
+}
+
+.el-popper.content-tooltip .el-popper__arrow::before {
+  background: #ffffff;
+  border-color: #e3e8ee;
+}
+
+.el-popper.content-tooltip .tip {
+  font-size: 18px;
+  max-height: 55vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.el-popper.content-tooltip .ph {
+  font-size: 16px;
+  color: #a8abb2;
+  margin-bottom: 6px;
+}
+
+.el-popper.node-tooltip {
+  max-width: 520px;
+}
+
+.el-popper.node-tooltip .node-tip-title {
+  font-size: 16px;
+  color: #a8abb2;
+  margin-bottom: 6px;
+}
+
+.el-popper.node-tooltip .node-tip-row {
+  font-size: 18px;
+  line-height: 1.9;
+}
+
+.el-popper.node-tooltip .node-tip-row .done {
+  color: #1a7f45;
+}
+
+/* ——— 空状态：图示 + 一句提示（11.2） ——— */
+.empty-state {
+  padding: 44px 16px 40px;
+  text-align: center;
+}
+
+.empty-state .empty-icon {
+  display: block;
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 14px;
+  color: #c3ccd8;
+}
+
+.empty-state .empty-text {
+  font-size: 19px;
+  font-weight: 600;
+  color: #5b6472;
+  margin-bottom: 6px;
+}
+
+.empty-state .empty-hint {
+  font-size: 16px;
+  color: #8d95a3;
+  line-height: 1.75;
+}
+
+/* ============================================================
+   人员管理 · 人员在位状态 整行配色（CONTRACT-ADDENDUM-v2 第 37.3.3 节）
+   变动日期＝昨天 → 整行浅黄；＝明天 → 整行浅红；其它常规。
+   为什么写在全局：行样式由 el-table 的 row-class-name 挂到 <tr>，
+   目标单元格是组件内部的 td，必须用 !important 才能压过斑马纹与 hover 的背景规则；
+   文字保持深色（#1f2329），浅底上依然清楚。
+   ============================================================ */
+.el-table__body tr.row-day-yesterday > td.el-table__cell,
+.el-table__body tr.row-day-yesterday.el-table__row--striped > td.el-table__cell {
+  background: #fff6c2 !important;
+  color: #1f2329;
+}
+
+.el-table__body tr.row-day-tomorrow > td.el-table__cell,
+.el-table__body tr.row-day-tomorrow.el-table__row--striped > td.el-table__cell {
+  background: #ffdfdc !important;
+  color: #1f2329;
+}
+
+.el-table--enable-row-hover .el-table__body tr.row-day-yesterday:hover > td.el-table__cell {
+  background: #ffeeb0 !important;
+}
+
+.el-table--enable-row-hover .el-table__body tr.row-day-tomorrow:hover > td.el-table__cell {
+  background: #ffd0cb !important;
+}
+
+/* ============================================================
+   人员在位状态（增补 v2 §44.1）后端 rowColor 的整行配色
+   rowColor=RED（今日归队，归队时间＝今天）→ 整行浅红；
+   rowColor=YELLOW（明日离队，离队时间＝明天）→ 整行浅黄。
+   颜色语义只跟后端下发的 rowColor，前端不再按时间自己推算。
+   ============================================================ */
+.el-table__body tr.row-yellow > td.el-table__cell,
+.el-table__body tr.row-yellow.el-table__row--striped > td.el-table__cell {
+  background: #fff6c2 !important;
+  color: #1f2329;
+}
+
+.el-table__body tr.row-red > td.el-table__cell,
+.el-table__body tr.row-red.el-table__row--striped > td.el-table__cell {
+  background: #ffdfdc !important;
+  color: #1f2329;
+}
+
+.el-table--enable-row-hover .el-table__body tr.row-yellow:hover > td.el-table__cell {
+  background: #ffeeb0 !important;
+}
+
+.el-table--enable-row-hover .el-table__body tr.row-red:hover > td.el-table__cell {
+  background: #ffd0cb !important;
+}
+
+
+/* ═════════ 人员管理模块视觉统一（美化） ═════════ */
+
+/* 表格：表头渐变 + 斑马纹 + 悬停 */
+.personnel-page .el-table th.el-table__cell {
+  background: linear-gradient(180deg, #eef4fa 0%, #e2ebf5 100%);
+  color: #10395c;
+  font-weight: 700;
+}
+
+.personnel-page .el-table tbody tr:hover > td.el-table__cell {
+  background: #eef6ff !important;
+}
+
+/* 红/黄行：保留底色 + 左侧 4px 色条，一眼看出「今日归队 / 明日离队」 */
+.personnel-page .el-table__row.row-red > td.el-table__cell {
+  background: #ffdfdc !important;
+}
+
+.personnel-page .el-table__row.row-red > td.el-table__cell:first-child {
+  box-shadow: inset 4px 0 0 #d93026;
+}
+
+.personnel-page .el-table__row.row-yellow > td.el-table__cell {
+  background: #fff6c2 !important;
+}
+
+.personnel-page .el-table__row.row-yellow > td.el-table__cell:first-child {
+  box-shadow: inset 4px 0 0 #e09a1b;
+}
+
+/* 姓名格里的「今日归队 / 明日离队」小字 */
+.personnel-page .row-tip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.personnel-page .row-red .row-tip {
+  background: #f9d7d3;
+  color: #a3140a;
+}
+
+.personnel-page .row-yellow .row-tip {
+  background: #fbe9a8;
+  color: #8a5b00;
+}
+
+/* 工具栏按钮层级：主操作实心、次操作描边 */
+.personnel-page .tool-secondary {
+  background: #fff;
+  border-color: #c3d2e2;
+  color: #1f4e79;
+}
+
+.personnel-page .tool-secondary:hover {
+  border-color: #1f4e79;
+  color: #10395c;
+  background: #f2f7fc;
+}
+
+/* 待审核徽章 */
+.personnel-page .pending-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid #e6d3a8;
+  background: #fff8e8;
+  color: #8a5b00;
+}
+
+.personnel-page .pending-badge.has-pending {
+  border-color: #e9a23b;
+  background: #fdf0d9;
+  color: #a8630a;
+  box-shadow: 0 0 0 3px rgba(233, 162, 59, 0.14);
+}
+
+.personnel-page .pending-badge.no-pending {
+  border-color: #dfe6ee;
+  background: #f7f9fc;
+  color: #8593a3;
+}
+
+/* 姓名格里的状态标记（前端实际用的是 flag-red / flag-yellow） */
+.personnel-page .flag-red,
+.personnel-page .flag-yellow {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.personnel-page .flag-red {
+  background: #f9d7d3;
+  color: #a3140a;
+}
+
+.personnel-page .flag-yellow {
+  background: #fbe9a8;
+  color: #8a5b00;
+}

@@ -1,0 +1,116 @@
+package com.example.duty.controller;
+
+import com.example.duty.common.ApiResult;
+import com.example.duty.common.Json;
+import com.example.duty.service.WeekPlanService;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+
+/**
+ * 周工作安排（增补 v2 §24.4 / §25.1）：周维度的 5 个接口。
+ * <p>权限在 {@link WeekPlanService} 内统一判定：HQ 与 DEPT 可用，ADMIN 一律 403。
+ */
+@RestController
+@RequestMapping("/api/week-plans")
+public class WeekPlanController {
+
+    private final WeekPlanService service;
+
+    public WeekPlanController(WeekPlanService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public Map<String, Object> list() {
+        return ApiResult.ok(service.list());
+    }
+
+    @GetMapping("/{id}")
+    public Map<String, Object> detail(@PathVariable Long id) {
+        return ApiResult.ok(service.detail(id));
+    }
+
+    /** body {weekStart}：新建一周，weekEnd = weekStart + 6 天。 */
+    @PostMapping
+    public Map<String, Object> create(@RequestBody(required = false) Map<String, Object> body) {
+        return ApiResult.ok(service.create(body));
+    }
+
+    @DeleteMapping("/{id}")
+    public Map<String, Object> delete(@PathVariable Long id) {
+        return ApiResult.ok(service.delete(id));
+    }
+
+    /** body {remark}：只改整周备注（增补 v2 §29.1），空串=清空。 */
+    @PutMapping("/{id}/remark")
+    public Map<String, Object> updateRemark(@PathVariable Long id,
+                                            @RequestBody(required = false) Map<String, Object> body) {
+        return ApiResult.ok(service.updateRemark(id, body));
+    }
+
+    /** body {workDate, period, content, person}：加一行。 */
+    @PostMapping("/{id}/items")
+    public Map<String, Object> addItem(@PathVariable Long id,
+                                       @RequestBody(required = false) Map<String, Object> body) {
+        return ApiResult.ok(service.addItem(id, body));
+    }
+
+    /**
+     * 导出 .xlsx（增补 v2 §25.1）：文件名 {@code <weekTitle><单位名>周工作安排.xlsx}。
+     * <p>中文名只走 {@code filename*=UTF-8''}（RFC 6266），filename= 保持纯 ASCII，
+     * 否则 Tomcat 会把整条 Content-Disposition 头丢掉。
+     */
+    @GetMapping("/{id}/export")
+    public void export(@PathVariable Long id, HttpServletResponse resp) throws IOException {
+        writeXlsx(service.export(id), "week-plan.xlsx", resp);
+    }
+
+    /** 导出选中的表（§28.2-1）：body {@code {"ids":[1,2,3]}} → 一个 xlsx，每周一个 sheet。 */
+    @PostMapping("/export")
+    public void exportSelected(@RequestBody(required = false) Map<String, Object> body,
+                               HttpServletResponse resp) throws IOException {
+        WeekPlanService.ExportFile file = service.exportSelected(Json.longs(body, "ids"));
+        writeXlsx(file, "week-plans.xlsx", resp);
+    }
+
+    /** 导出所有表（§28.2-2）：当前账号全部周。 */
+    @GetMapping("/export-all")
+    public void exportAll(HttpServletResponse resp) throws IOException {
+        writeXlsx(service.exportAll(), "week-plans-all.xlsx", resp);
+    }
+
+    /** 按日期范围导出（§28.2-3）：与 [from,to] 有交集的周。 */
+    @GetMapping("/export-range")
+    public void exportRange(@RequestParam(value = "from", required = false) String from,
+                            @RequestParam(value = "to", required = false) String to,
+                            HttpServletResponse resp) throws IOException {
+        WeekPlanService.ExportFile file = service.exportRange(from, to);
+        writeXlsx(file, "week-plans-range.xlsx", resp);
+    }
+
+    /** 统一的 xlsx 下发：中文名只走 {@code filename*=UTF-8''}，filename= 保持纯 ASCII。 */
+    private static void writeXlsx(WeekPlanService.ExportFile file, String asciiName,
+                                  HttpServletResponse resp) throws IOException {
+        String encoded = URLEncoder.encode(file.fileName(), StandardCharsets.UTF_8).replace("+", "%20");
+        resp.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        resp.setHeader("Content-Disposition",
+                "attachment; filename=\"" + asciiName + "\"; filename*=UTF-8''" + encoded);
+        resp.setHeader("Cache-Control", "no-store");
+        resp.setContentLength(file.bytes().length);
+        resp.getOutputStream().write(file.bytes());
+        resp.flushBuffer();
+    }
+}

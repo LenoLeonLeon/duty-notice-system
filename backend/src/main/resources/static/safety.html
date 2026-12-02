@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>值班通知系统 · 数据导出兜底页</title>
+<style>
+  /* 零依赖：全部内联，不引任何 CDN / 框架 */
+  html { font-size: 18px; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f5f7fa;
+    color: #23303d;
+    font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    font-size: 18px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    background: #1f4e79;
+    color: #fff;
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { font-size: 24px; margin: 0; font-weight: 700; letter-spacing: 1px; }
+  header .who { font-size: 17px; opacity: .95; }
+  header .who b { font-weight: 700; }
+  main { max-width: 1180px; margin: 26px auto 60px; padding: 0 20px; }
+  .card {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    padding: 24px 26px;
+    margin-bottom: 24px;
+  }
+  .card h2 { font-size: 19px; margin: 0 0 6px; color: #1f4e79; }
+  .card .hint { font-size: 15px; color: #7a8794; margin: 0 0 18px; }
+  label { display: block; font-size: 17px; margin-bottom: 6px; color: #3d4c5a; }
+  input[type="text"], input[type="password"] {
+    font-size: 17px; font-family: inherit; padding: 10px 12px; width: 100%;
+    border: 1px solid #d4dbe3; border-radius: 8px; background: #fff; color: #23303d;
+  }
+  input:focus { outline: none; border-color: #1f4e79; box-shadow: 0 0 0 3px rgba(31,78,121,.12); }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .row > div { flex: 1 1 240px; }
+  button {
+    font-size: 17px; font-family: inherit; cursor: pointer;
+    border: none; border-radius: 8px; padding: 10px 20px;
+    background: #1f4e79; color: #fff; font-weight: 600;
+  }
+  button:hover { background: #17405f; }
+  button:disabled { background: #a9b6c2; cursor: not-allowed; }
+  button.ghost { background: #eef2f6; color: #1f4e79; }
+  button.ghost:hover { background: #e2e9f0; }
+  button.small { font-size: 17px; padding: 6px 16px; }
+  .actions { margin-top: 18px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .msg { margin-top: 14px; font-size: 17px; }
+  .msg.err { color: #d93026; }
+  .msg.ok { color: #237a3f; }
+  table { width: 100%; border-collapse: collapse; font-size: 17px; }
+  thead th {
+    background: #f0f3f7; text-align: left; font-weight: 700; color: #2c3e50;
+    padding: 12px 14px; border-bottom: 1px solid #e3e9ef; white-space: nowrap;
+  }
+  tbody td { padding: 12px 14px; border-bottom: 1px solid #eff2f6; vertical-align: middle; }
+  tbody tr:nth-child(even) { background: #fafbfc; }
+  tbody tr:hover { background: #f2f8ff; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .mask { color: #7a8794; font-family: Consolas, "Courier New", monospace; }
+  .tag {
+    display: inline-block; font-size: 15px; padding: 1px 10px; border-radius: 999px;
+    font-weight: 600; line-height: 1.6;
+  }
+  .tag.ok { background: #e8f6ec; color: #237a3f; }
+  .tag.bad { background: #fdecea; color: #d93026; }
+  .tag.info { background: #e8eef7; color: #1f4e79; }
+  .empty { color: #7a8794; font-size: 17px; padding: 12px 0; }
+  .hidden { display: none !important; }
+  code { font-family: Consolas, "Courier New", monospace; background: #f0f3f7; padding: 1px 6px; border-radius: 5px; font-size: 16px; }
+  footer { text-align: center; color: #93a1ae; font-size: 15px; padding-bottom: 30px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>值班通知系统 · 数据导出兜底页</h1>
+  <div class="who hidden" id="whoBox"></div>
+</header>
+
+<main>
+
+  <!-- 登录 -->
+  <section class="card" id="loginCard">
+    <h2>管理员登录</h2>
+    <p class="hint">主界面不可用时用它把数据拿出来。仅管理员可导出。</p>
+    <div class="row">
+      <div>
+        <label for="username">账号</label>
+        <input type="text" id="username" autocomplete="username" placeholder="admin">
+      </div>
+      <div>
+        <label for="password">密码</label>
+        <input type="password" id="password" autocomplete="current-password" placeholder="请输入密码">
+      </div>
+    </div>
+    <div class="actions">
+      <button id="loginBtn">登录</button>
+    </div>
+    <div class="msg" id="loginMsg"></div>
+  </section>
+
+  <!-- 导出 -->
+  <section class="card hidden" id="exportCard">
+    <h2>数据表导出</h2>
+    <p class="hint">每张表一个 CSV（UTF-8 带 BOM，Excel 双击直接打开不乱码）；也可打包成 ZIP 一次拿走。</p>
+    <table>
+      <thead>
+        <tr>
+          <th>表名</th>
+          <th>中文名</th>
+          <th class="num">行数</th>
+          <th style="width:150px">操作</th>
+        </tr>
+      </thead>
+      <tbody id="tablesBody">
+        <tr><td colspan="4" class="empty">加载中…</td></tr>
+      </tbody>
+    </table>
+    <div class="actions">
+      <button id="zipBtn">全部下载 ZIP</button>
+      <button class="ghost" id="refreshBtn">刷新行数</button>
+      <button class="ghost" id="logoutBtn">退出登录</button>
+    </div>
+    <div class="msg" id="exportMsg"></div>
+  </section>
+
+  <!-- 最近备份 -->
+  <section class="card hidden" id="backupCard">
+    <h2>最近备份</h2>
+    <p class="hint">滚动备份每 30 秒覆盖一次；年度快照每年一份；清理前会强制快照。</p>
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>文件名</th>
+          <th class="num">大小</th>
+          <th>状态</th>
+        </tr>
+      </thead>
+      <tbody id="backupBody">
+        <tr><td colspan="4" class="empty">加载中…</td></tr>
+      </tbody>
+    </table>
+    <div class="msg" id="backupMsg"></div>
+  </section>
+
+</main>
+
+<footer>兜底页 · 零依赖 · 断外网也能用</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var TOKEN_KEY = "duty_safety_token";
+  var USER_KEY = "duty_safety_user";
+  var token = sessionStorage.getItem(TOKEN_KEY) || "";
+  var user = null;
+  try { user = JSON.parse(sessionStorage.getItem(USER_KEY) || "null"); } catch (e) { user = null; }
+
+  function $(id) { return document.getElementById(id); }
+
+  function show(el) { el.classList.remove("hidden"); }
+  function hide(el) { el.classList.add("hidden"); }
+
+  function setMsg(el, text, kind) {
+    el.textContent = text || "";
+    el.className = "msg" + (kind ? " " + kind : "");
+  }
+
+  /* 后端一律 HTTP 200，业务结果看 body.code（契约 13.4） */
+  function api(path, options) {
+    options = options || {};
+    var headers = options.headers || {};
+    if (token) { headers["Authorization"] = "Bearer " + token; }
+    if (options.body) { headers["Content-Type"] = "application/json"; }
+    return fetch(path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function (res) {
+      return res.json().then(function (json) {
+        if (!json || typeof json.code === "undefined") {
+          throw new Error("返回内容不是预期格式（HTTP " + res.status + "）");
+        }
+        if (json.code !== 0) {
+          var err = new Error(json.message || ("业务错误 code=" + json.code));
+          err.code = json.code;
+          throw err;
+        }
+        return json.data;
+      });
+    });
+  }
+
+  function fmtSize(bytes) {
+    if (bytes === null || typeof bytes === "undefined" || bytes === "") { return "—"; }
+    var n = Number(bytes);
+    if (isNaN(n)) { return "—"; }
+    if (n < 1024) { return n + " B"; }
+    if (n < 1024 * 1024) { return (n / 1024).toFixed(1) + " KB"; }
+    return (n / 1024 / 1024).toFixed(2) + " MB";
+  }
+
+  function baseName(path) {
+    if (!path) { return "—"; }
+    var parts = String(path).replace(/\\/g, "/").split("/");
+    return parts[parts.length - 1] || path;
+  }
+
+  function stamp() {
+    var d = new Date();
+    function p2(v) { return (v < 10 ? "0" : "") + v; }
+    return "" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate())
+      + "-" + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+  }
+
+  /* 兜底：换一张一次性票据，用浏览器原生导航下载（下载管理器也能正常接管） */
+  function downloadNative(url, filename, msgEl) {
+    return api("/api/export/ticket", { method: "POST" }).then(function (d) {
+      var sep = url.indexOf("?") >= 0 ? "&" : "?";
+      window.location.assign(url + sep + "ticket=" + encodeURIComponent(d.ticket));
+      setMsg(msgEl, "下载请求已交给浏览器：" + filename, "ok");
+    }).catch(function (e) {
+      setMsg(msgEl, "下载失败：" + e.message, "err");
+      if (e.code === 401 || e.code === 403) { doLogout(); }
+    });
+  }
+
+  /* 带 Authorization 头下载，再交给浏览器存盘（原生 a[download] 无法带 header） */
+  function download(url, filename, msgEl) {
+    setMsg(msgEl, "正在生成 " + filename + " …", "");
+    return fetch(url, { headers: token ? { "Authorization": "Bearer " + token } : {} })
+      .then(function (res) {
+        var ct = (res.headers.get("Content-Type") || "").toLowerCase();
+        if (ct.indexOf("json") >= 0) {
+          return res.json().then(function (json) {
+            throw new Error(json.message || "下载失败");
+          });
+        }
+        var name = filename;
+        var cd = res.headers.get("Content-Disposition") || "";
+        var m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+        if (m) {
+          try { name = decodeURIComponent(m[1]); } catch (e) { /* 用本地名兜底 */ }
+        }
+        return res.blob().then(function (blob) {
+          /* 下载管理器（IDM / 迅雷）的浏览器插件会抢走请求并返回空响应 → 改走票据 + 原生下载 */
+          if (res.status === 204 || blob.size === 0) {
+            return downloadNative(url, filename, msgEl);
+          }
+          if (window.navigator && window.navigator.msSaveOrOpenBlob) {
+            window.navigator.msSaveOrOpenBlob(blob, name);
+            setMsg(msgEl, "已开始下载 " + name, "ok");
+            return;
+          }
+          var a = document.createElement("a");
+          var href = URL.createObjectURL(blob);
+          a.href = href;
+          a.download = name;
+          a.style.display = "none";
+          document.body.appendChild(a);
+          a.click();
+          window.setTimeout(function () {
+            URL.revokeObjectURL(href);
+            if (a.parentNode) { a.parentNode.removeChild(a); }
+          }, 3000);
+          setMsg(msgEl, "已开始下载 " + name + "（若浏览器提示另存为，选择目录即可）", "ok");
+        });
+      })
+      .catch(function (e) {
+        setMsg(msgEl, "下载失败：" + e.message, "err");
+        if (e.code === 401 || e.code === 403) { doLogout(); }
+      });
+  }
+
+  function renderWho() {
+    var box = $("whoBox");
+    if (!user) { box.textContent = ""; hide(box); return; }
+    box.innerHTML = "";
+    var roleText = { ADMIN: "管理员", HQ: "中心", DEPT: "部门" }[user.role] || user.role || "";
+    box.innerHTML = "当前登录：<b>" + escapeHtml(user.displayName || user.username || "")
+      + "</b>（" + escapeHtml(roleText) + "）";
+    show(box);
+  }
+
+  function escapeHtml(s) {
+    return String(s === null || typeof s === "undefined" ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function loadTables() {
+    var body = $("tablesBody");
+    body.innerHTML = '<tr><td colspan="4" class="empty">加载中…</td></tr>';
+    return api("/api/export/tables").then(function (list) {
+      if (!list || !list.length) {
+        body.innerHTML = '<tr><td colspan="4" class="empty">没有可导出的表</td></tr>';
+        return;
+      }
+      body.innerHTML = "";
+      list.forEach(function (t) {
+        var tr = document.createElement("tr");
+        var tdName = document.createElement("td");
+        tdName.innerHTML = "<code>" + escapeHtml(t.name) + "</code>";
+        var tdLabel = document.createElement("td");
+        tdLabel.textContent = t.label;
+        var tdRows = document.createElement("td");
+        tdRows.className = "num";
+        tdRows.textContent = t.rows;
+        var tdOp = document.createElement("td");
+        var btn = document.createElement("button");
+        btn.className = "small";
+        btn.textContent = "下载 CSV";
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          download("/api/export/table?name=" + encodeURIComponent(t.name),
+            t.label + "-" + stamp() + ".csv", $("exportMsg"))
+            .then(function () { btn.disabled = false; });
+        });
+        tdOp.appendChild(btn);
+        tr.appendChild(tdName);
+        tr.appendChild(tdLabel);
+        tr.appendChild(tdRows);
+        tr.appendChild(tdOp);
+        body.appendChild(tr);
+      });
+    }).catch(function (e) {
+      body.innerHTML = '<tr><td colspan="4" class="empty">加载失败：' + escapeHtml(e.message) + "</td></tr>";
+      if (e.code === 401 || e.code === 403) { doLogout(); }
+    });
+  }
+
+  function loadBackups() {
+    var body = $("backupBody");
+    body.innerHTML = '<tr><td colspan="4" class="empty">加载中…</td></tr>';
+    return api("/api/backups").then(function (list) {
+      if (!list || !list.length) {
+        body.innerHTML = '<tr><td colspan="4" class="empty">还没有备份记录（服务启动后 5 秒会做第一次滚动备份）</td></tr>';
+        return;
+      }
+      body.innerHTML = "";
+      list.slice(0, 10).forEach(function (b) {
+        var tr = document.createElement("tr");
+        var tdTime = document.createElement("td");
+        tdTime.textContent = b.finishedAt || b.startedAt || "—";
+        var tdFile = document.createElement("td");
+        tdFile.textContent = baseName(b.filePath);
+        tdFile.title = b.filePath || "";
+        var tdSize = document.createElement("td");
+        tdSize.className = "num";
+        tdSize.textContent = fmtSize(b.sizeBytes);
+        var tdStatus = document.createElement("td");
+        var span = document.createElement("span");
+        span.className = "tag " + (b.status === "OK" ? "ok" : "bad");
+        span.textContent = b.status === "OK" ? "成功" : "失败";
+        tdStatus.appendChild(span);
+        if (b.backupType) {
+          var typeSpan = document.createElement("span");
+          typeSpan.className = "tag info";
+          typeSpan.style.marginLeft = "8px";
+          typeSpan.textContent = { ROLLING: "滚动", YEARLY: "年度", MANUAL: "手动" }[b.backupType] || b.backupType;
+          tdStatus.appendChild(typeSpan);
+        }
+        tr.appendChild(tdTime);
+        tr.appendChild(tdFile);
+        tr.appendChild(tdSize);
+        tr.appendChild(tdStatus);
+        body.appendChild(tr);
+      });
+    }).catch(function (e) {
+      body.innerHTML = '<tr><td colspan="4" class="empty">加载失败：' + escapeHtml(e.message) + "</td></tr>";
+      if (e.code === 401 || e.code === 403) { doLogout(); }
+    });
+  }
+
+  function enterApp() {
+    hide($("loginCard"));
+    show($("exportCard"));
+    show($("backupCard"));
+    renderWho();
+    loadTables();
+    loadBackups();
+  }
+
+  function doLogin() {
+    var btn = $("loginBtn");
+    var username = $("username").value.trim();
+    var password = $("password").value;
+    if (!username || !password) {
+      setMsg($("loginMsg"), "请输入账号和密码", "err");
+      return;
+    }
+    btn.disabled = true;
+    setMsg($("loginMsg"), "登录中…", "");
+    api("/api/auth/login", { method: "POST", body: { username: username, password: password } })
+      .then(function (data) {
+        if (!data || !data.token) { throw new Error("登录返回缺少 token"); }
+        token = data.token;
+        user = data.user || null;
+        sessionStorage.setItem(TOKEN_KEY, token);
+        sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+        if (user && user.role !== "ADMIN") {
+          setMsg($("loginMsg"), "当前账号不是管理员（role=" + user.role + "），导出会被拒绝，请换 admin 登录", "err");
+          return;
+        }
+        setMsg($("loginMsg"), "登录成功", "ok");
+        $("password").value = "";
+        enterApp();
+      })
+      .catch(function (e) {
+        setMsg($("loginMsg"), "登录失败：" + e.message, "err");
+      })
+      .then(function () { btn.disabled = false; });
+  }
+
+  function doLogout() {
+    token = "";
+    user = null;
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    renderWho();
+    hide($("exportCard"));
+    hide($("backupCard"));
+    show($("loginCard"));
+    setMsg($("loginMsg"), "已退出登录", "");
+  }
+
+  $("loginBtn").addEventListener("click", doLogin);
+  $("password").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { doLogin(); }
+  });
+  $("username").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { $("password").focus(); }
+  });
+  $("zipBtn").addEventListener("click", function () {
+    var btn = $("zipBtn");
+    btn.disabled = true;
+    /* 用不带 .zip 后缀的别名：IDM/迅雷 的插件会按后缀抢走 .zip 请求 */
+    download("/api/export/all", "值班数据导出-" + stamp() + ".zip", $("exportMsg"))
+      .then(function () { btn.disabled = false; });
+  });
+  $("refreshBtn").addEventListener("click", function () {
+    setMsg($("exportMsg"), "", "");
+    loadTables();
+    loadBackups();
+  });
+  $("logoutBtn").addEventListener("click", doLogout);
+
+  /* 刷新页面后 token 还在 → 直接进；但 sessionStorage 里的 token 可能已过期，用 /api/auth/me 验一次 */
+  if (token) {
+    api("/api/auth/me").then(function (me) {
+      user = me || user;
+      sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+      enterApp();
+    }).catch(function () {
+      doLogout();
+      setMsg($("loginMsg"), "登录已过期，请重新登录", "err");
+    });
+  } else {
+    $("username").focus();
+  }
+})();
+</script>
+</body>
+</html>
