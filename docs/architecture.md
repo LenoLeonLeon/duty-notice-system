@@ -1,77 +1,81 @@
 # Architecture · duty-notice-system
 
-## 分层
+## Layers
 
 ```
 ┌──────────────────────────────────────────────┐
-│  Vue 3 前端（Element Plus + Pinia）           │
-│  views/ 页面 · components/ 组件 · stores/ 状态 │
+│  Vue 3 frontend (Element Plus + Pinia)        │
+│  views/ pages · components/ widgets · stores/ │
 └───────────────────────┬──────────────────────┘
-                        │ /api/*（JWT Bearer）
+                        │ /api/* (JWT Bearer)
 ┌───────────────────────▼──────────────────────┐
-│  Controller 层：参数校验 + 响应包装             │
-└───────────────────────┬──────────────────────┘
-┌───────────────────────▼──────────────────────┐
-│  Service 层：业务规则 + 权限收口                 │
-│  └─ ScopeService：HQ/DEPT/GUEST 数据范围        │
+│  Controller layer: validation + response wrap │
 └───────────────────────┬──────────────────────┘
 ┌───────────────────────▼──────────────────────┐
-│  Repository 层：Spring Data JPA               │
+│  Service layer: business rules + authorization│
+│  └─ ScopeService: HQ/DEPT/GUEST data scope    │
+└───────────────────────┬──────────────────────┘
+┌───────────────────────▼──────────────────────┐
+│  Repository layer: Spring Data JPA            │
 └───────────────────────┬──────────────────────┘
                         ▼
                    MySQL 8 (duty_db)
 ```
 
-## 权限模型
+## Authorization model
 
-三个角色 + 归属单位：
+Three roles bound to an organization unit:
 
-| 角色 | 读范围 | 写范围 |
+| Role | Read scope | Write scope |
 |---|---|---|
-| `HQ`（中心级） | 全部单位 | 通知/人员/统计/导出全部 |
-| `DEPT`（部门级） | 仅本单位 | 本单位状态、在位填报、周安排 |
-| `GUEST`（访客） | 按归属单位只读 | 无 |
+| `HQ` (center) | All units | Notices / personnel / statistics / export |
+| `DEPT` (department) | Own unit only | Unit status, availability reporting, weekly plan |
+| `GUEST` (visitor) | Read-only by unit | None |
 
-**关键约定**：数据范围判断只在 `ScopeService` 一处，Controller 不做 scope 判断。
-新增接口时只需调用 `scopeService.readOrgId(user)`（null = 不限）。
+**Key rule**: data-scope decisions live only in `ScopeService`. Controllers never compute
+scope. A new endpoint just calls `scopeService.readOrgId(user)` (null = no restriction).
 
-## 核心数据模型
+## Core data model
 
 ```
-Notice（通知）
- ├─ NoticeNode（时间节点，1:N）      多截止点各自标红
- ├─ NoticeRecipient（接收单位，1:N）
- │    └─ 状态：UNVIEWED / VIEWED / ACCEPTED / DONE
- ├─ NoticeRemark（备注）
- └─ NoticeReminder（到点提醒，按账号）
+Notice
+ ├─ NoticeNode (deadline nodes, 1:N)   each node highlighted independently
+ ├─ NoticeRecipient (recipient units, 1:N)
+ │    └─ state: UNVIEWED / VIEWED / ACCEPTED / DONE
+ ├─ NoticeRemark
+ └─ NoticeReminder (per-account, fired flag)
 
-Org（组织树：中心 → 部门）
-SysUser（账号：username / role / org_id）
-Person / PersonStatus / PersonExtra（人员与在位）
-WeekPlan / WeekPlanItem（周安排）
-ItemRecord（事项记录，HQ 专属）
-AttendPerson / AttendRecord（参会统计，技术组）
+Org (tree: center → departments)
+SysUser (username / role / org_id)
+Person / PersonStatus / PersonExtra (staff and availability)
+WeekPlan / WeekPlanItem (weekly plan)
+ItemRecord (free-form records, HQ only)
+AttendPerson / AttendRecord (attendance stats, tech group)
 ```
 
-## 前端结构
+## Frontend structure
 
-| 目录 | 内容 |
+| Directory | Contents |
 |---|---|
-| `views/` | 页面（通知列表/详情/编辑、统计、人员、回收站、后台） |
-| `components/` | 布局、记事本、提醒轮询、人员表格、列设置 |
-| `stores/` | auth（角色与可见性）、noticeList、notepad |
-| `api/` | 接口封装 + `mock.js`（无后端时的假数据） |
-| `utils/` | 时间、日期解析、节点标红、轮询 |
+| `views/` | Pages: notices list/detail/edit, statistics, personnel, recycle bin, admin |
+| `components/` | Layout, notepad, reminder watcher, personnel tables, column settings |
+| `stores/` | auth (role and visibility), noticeList, notepad |
+| `api/` | Endpoint wrappers + `mock.js` (fake data when no backend) |
+| `utils/` | Time, date parsing, node highlighting, polling |
 
-## 关键设计决策
+## Key design decisions
 
-1. **状态是单位级的**：Notice × Recipient = 一条状态，天然支持"谁没确认"。
-2. **多时间节点**：一个通知可带多个截止点，各自独立计算逾期与标红。
-3. **软删除 + 回收站**：3 天可恢复，由定时任务清理。
-4. **导出走 POI 流式写**：20 客户端规模下不阻塞请求线程。
-5. **mock 模式**：`VITE_USE_MOCK=true` 时前端完全脱离后端运行，便于演示与截图。
+1. **Status is per unit**: Notice × Recipient = one status row, so "who has not confirmed"
+   is a natural query.
+2. **Multiple deadline nodes**: one notice can carry several deadlines, each computing
+   overdue and highlight independently.
+3. **Soft delete + recycle bin**: recoverable for 3 days, then cleaned by a scheduled task.
+4. **Export streams through POI**: at ~20 clients it does not block request threads.
+5. **Mock mode**: `VITE_USE_MOCK=true` runs the frontend with no backend at all — used for
+   demos and screenshots.
 
-## 部署形态
+## Deployment shape
 
-单机：MySQL 8 + `java -jar duty.jar`（内置 Tomcat）+ 静态资源（`npm run build` 后放
-`backend/src/main/resources/static/`）。无 Redis、无消息队列、无外部服务。
+Single node: MySQL 8 + `java -jar duty.jar` (embedded Tomcat) + static assets
+(`npm run build` output copied to `backend/src/main/resources/static/`).
+No Redis, no message queue, no external services.

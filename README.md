@@ -1,7 +1,9 @@
-# Duty Notice System · 值班通知系统
+# Duty Notice System
 
-> 把一个组织的「通知下发 → 各单位确认 → 落实跟踪 → 值班统计」搬到一个网页里。
-> Spring Boot + Vue 3 · 单机部署 · 无外部依赖服务
+**[中文版](README.zh-CN.md)** · English
+
+> Move an organization's "notice → acknowledgement → follow-up → statistics" loop onto one web page.
+> Spring Boot + Vue 3 · single-node deployment · no external services
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![CI](https://github.com/LenoLeonLeon/duty-notice-system/actions/workflows/ci.yml/badge.svg)](https://github.com/LenoLeonLeon/duty-notice-system/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-21-orange)]()
@@ -12,167 +14,116 @@
 
 <!-- TOC -->
 <details open>
-<summary><b>目录</b></summary>
+<summary><b>Table of Contents</b></summary>
 
-- [这是什么](#这是什么)
-- [功能](#功能)
-- [技术栈](#技术栈)
-- [快速开始](#快速开始)
-- [项目结构](#项目结构)
-- [设计要点](#设计要点)
-- [已知限制](#已知限制)
+- [What it is](#what-it-is)
+- [Features](#features)
+- [Stack](#stack)
+- [Quick start](#quick-start)
+- [Design notes](#design-notes)
+- [Known limitations](#known-limitations)
 
 </details>
 <!-- /TOC -->
 
-## 这是什么
+## What it is
 
-一个给中小型组织（几十到几百人、20 个左右客户端）用的**值班通知与落实跟踪系统**。
+A duty-notice and follow-up tracking system for small and mid-sized organizations
+(tens to hundreds of people, ~20 clients).
 
-典型痛点：值班员在群里发通知，谁看了、谁没看、谁落实了，全靠接龙和嘴问。
-这个系统把每一条通知变成一条带状态、有时限、可追责、可统计的记录。
+The usual pain: a duty officer posts a notice in a chat group, and "who read it, who
+acted on it, who is late" is tracked by scrolling and asking. This system turns every
+notice into a record with state, deadline, accountability, and statistics.
 
-### 角色体系（三级）
+### Roles
 
-| 角色 | 代号 | 可见范围 | 能做什么 |
+| Role | Code | Scope | Can do |
 |---|---|---|---|
-| **中心级** | `HQ` | 全组织 | 下发通知、看全部状态、导出值班日记、事项记录 |
-| **部门级** | `DEPT` | 仅本单位 | 查看/确认发给本单位的通知、填报人员在位、周工作安排 |
-| **访客** | `GUEST` | 按归属只读 | 只读，不能改任何状态 |
+| **Center level** | `HQ` | Whole organization | Publish notices, see all statuses, export duty diary, item records |
+| **Department level** | `DEPT` | Own unit only | View/acknowledge notices sent to the unit, report personnel status, weekly plan |
+| **Guest** | `GUEST` | Read-only by unit | Read only, cannot change anything |
 
-> 组织默认是「中心 / 一部 / 二部 / 技术组」四层结构，建库时自动写入，可在账号管理里改。
+> The default organization tree is `Center / Unit A / Unit B / Tech Group`, seeded on first start.
+> All names and roles are generic — rename them in the admin panel for your own organization.
 
 ---
 
-## 功能
+## Features
 
-| 模块 | 说明 |
+| Module | Description |
 |---|---|
-| **通知管理** | 下发/编辑/删除、多时间节点（一个通知可分阶段截止）、接收单位勾选、长期短期自动分类、逾期标红 |
-| **状态跟踪** | 每个接收单位独立状态（未查看 / 已查看 / 已接受 / 已完成），中心级一眼看全 |
-| **批量操作** | 批量完成、批量删除（进回收站，3 天可恢复） |
-| **值班日记** | 中心级专属，按日期汇总当日通知与落实，导出 Word |
-| **周工作安排** | 技术组专属，一周一条，含参会统计 |
-| **人员在位** | 部门级填报本单位人员在位状态（在岗/请假/出差/学习），中心级汇总 |
-| **事项记录** | 中心级专属的 5 列自填表格（序号/日期/事项/经办人/备注），长期留存 |
-| **数据统计** | 值班统计、参会统计，按单位/时间维度 |
-| **账号与权限** | 三级角色 + 归属单位绑定，密码 BCrypt |
-| **AI 摘要**（可选） | 接入任意 OpenAI 兼容接口，为长通知生成一句话摘要；不配则自动隐藏 |
+| **Notices** | Create / edit / delete, multiple deadline nodes, recipient units, auto long/short term classification, overdue highlight |
+| **Status tracking** | Each recipient unit has its own state (unviewed / viewed / accepted / done); HQ sees everything |
+| **Batch operations** | Batch complete, batch delete (3-day recycle bin) |
+| **Duty diary** | HQ only, daily digest with Word export |
+| **Weekly plan** | Tech group only, one entry per week, with attendance stats |
+| **Personnel status** | Departments report on-duty / leave / travel / training; HQ aggregates |
+| **Item records** | HQ-only 5-column free form (no / date / item / handler / note), kept long term |
+| **Statistics** | Duty stats, attendance stats, by unit and time |
+| **Accounts** | Three roles bound to an org unit, BCrypt password hashing |
+| **AI summary** (optional) | Any OpenAI-compatible endpoint; hidden when not configured |
 
 ---
 
-## 技术栈
+## Stack
 
-| 层 | 选型 |
+| Layer | Choice |
 |---|---|
-| 后端 | Spring Boot 4.1.1 · Java 21 · Spring Data JPA · MySQL 8 · Apache POI（Word 导出） |
-| 前端 | Vue 3.5 · Vite 6 · Element Plus · Pinia · Axios |
-| 认证 | 手写 HMAC-SHA256 JWT（12 小时过期） |
-| 数据库 | MySQL 8（`ddl-auto=update` 自动建表） |
+| Backend | Spring Boot 4.1.1 · Java 21 · Spring Data JPA · MySQL 8 · Apache POI |
+| Frontend | Vue 3.5 · Vite 6 · Element Plus · Pinia · Axios |
+| Auth | Hand-written HMAC-SHA256 JWT (12 h expiry) |
 
 ---
 
-## 快速开始
-
-### 1. 建库
+## Quick start
 
 ```bash
+# 1. create the database
 mysql -h127.0.0.1 -uroot -p < sql/schema.sql
+
+# 2. configure (env vars override the defaults)
+export MYSQL_USER=root
+export MYSQL_PASSWORD=changeme        # change this
+export JWT_SECRET=$(openssl rand -hex 32)
+
+# 3. backend
+cd backend && mvn -DskipTests package && java -jar target/duty.jar
+
+# 4. frontend
+cd frontend && npm install && npm run dev
 ```
 
-### 2. 配置（环境变量优先，均有默认值）
+Default accounts created on first start (change before deploying):
 
-| 变量 | 默认 | 说明 |
+| Account | Role | Unit |
 |---|---|---|
-| `MYSQL_HOST` / `MYSQL_PORT` | `127.0.0.1` / `3306` | 数据库地址 |
-| `MYSQL_USER` / `MYSQL_PASSWORD` | `root` / `changeme` | **必须改** |
-| `JWT_SECRET` | 占位串 | **必须改成随机 32 字节以上** |
-
-也可以直接改 `backend/src/main/resources/application.properties`。
-
-### 3. 启动后端
-
-```bash
-cd backend
-mvn -DskipTests package
-java -jar target/duty.jar
-# 监听 8080；首次启动自动建表并写入 4 个组织、5 个演示账号
-```
-
-默认账号（首次启动生成，**上线前请改密码**）：
-
-| 账号 | 角色 | 归属 |
-|---|---|---|
-| `admin` | 管理员 | — |
-| `yuser` | HQ | 中心 |
-| `l1user` | DEPT | 一部 |
-| `l2user` | DEPT | 二部 |
-| `juser` | DEPT | 技术组 |
-
-### 4. 启动前端
-
-```bash
-cd frontend
-npm install
-npm run dev        # http://127.0.0.1:5173
-```
-
-生产构建：
-
-```bash
-npm run build      # 产物在 dist/，可直接由后端 static 托管
-```
+| `admin` | ADMIN | — |
+| `yuser` | HQ | Center |
+| `l1user` | DEPT | Unit A |
+| `l2user` | DEPT | Unit B |
+| `juser` | DEPT | Tech Group |
 
 ---
 
-## 项目结构
+## Design notes
 
-```
-backend/
-  src/main/java/com/example/duty/
-    controller/     REST 接口（通知/人员/统计/周安排/导出/账号）
-    service/        业务逻辑（权限收口在这一层）
-    entity/         JPA 实体
-    repo/           数据访问
-    common/         鉴权上下文、异常处理、数据范围
-  src/main/resources/
-    application.properties   配置（环境变量可覆盖）
-    static/                  前端构建产物（可选）
-frontend/
-  src/
-    views/          页面（通知列表/详情/编辑/统计/人员/回收站/后台）
-    components/     布局、面板、人员表格、提醒
-    stores/         Pinia（auth / 通知列表 / 记事本）
-    api/            接口封装
-    utils/          时间、日期、亮点、轮询
-sql/schema.sql      建库脚本
-```
+1. **Authorization lives in the service layer** — controllers only validate input; data-scope rules are centralized in `ScopeService`.
+2. **Status is per unit** — one notice × each recipient unit = one status row, so "who has not confirmed" is a natural query.
+3. **Multiple deadline nodes** — a notice can carry several deadlines (e.g. "submit by / inspect on"), each highlighted independently.
+4. **Soft delete with recycle bin** — restorable for 3 days, auto-cleaned afterwards.
+5. **Non-blocking export** — Word export streams through POI.
 
----
+## Known limitations
 
-## 设计要点
-
-1. **权限在服务层收口**：Controller 只做参数校验，数据范围判断集中在 `ScopeService`，避免各接口各写一套漏判。
-2. **状态是单位级的**：一条通知 × 每个接收单位 = 一条状态记录，中心级天然看到"谁没确认"。
-3. **多时间节点**：一个通知可以带多个截止节点（如"报送截止 / 组织验收"），各自独立标红。
-4. **删除可恢复**：软删除进回收站，3 天后自动清理；中心级随时可还原。
-5. **导出不阻塞**：值班日记导出走 POI 流式写，20 个客户端规模下无压力。
-
----
-
-## 已知限制
-
-1. **单机部署**：没有集群/多实例支持，会话是 JWT 无状态但文件导出是本地临时目录。
-2. **默认密码**：首次启动会写入演示账号，**部署前必须改**。
-3. **AI 摘要是可选功能**：需要自己配 OpenAI 兼容接口，不配则该按钮不出现。
-4. **回收站自动清理 3 天**，过期不可恢复。
-
----
+1. Single-node only; no clustering.
+2. Demo accounts are seeded on first start — **change passwords before deployment**.
+3. The AI summary feature needs your own OpenAI-compatible endpoint.
+4. Recycle bin auto-cleans after 3 days.
 
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=LenoLeonLeon/duty-notice-system&type=Date)](https://star-history.com/#LenoLeonLeon/duty-notice-system&Date)
 
-## 许可证
+## License
 
 [MIT](LICENSE)
