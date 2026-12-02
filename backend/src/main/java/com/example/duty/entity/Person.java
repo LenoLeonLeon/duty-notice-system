@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * 人员信息（名册）——增补 v2 §37.2。
  *
  * <p>固定列与契约 37.2 一一对应：证件号 / 姓名 / 部职别 / 性别 / 政治面貌 / 籍贯 / 民族 /
- * 出生年月 / 入党(团)时间 / 文化程度 / 军衔等级 / 职务层级 / 待遇级别及时间 / 毕业院校 / 备注
+ * 出生年月 / 参加工作时间 / 文化程度 / 职级 / 职务层级 / 待遇级别及时间 / 毕业院校 / 备注
  * （「序号」是渲染行号，不落库）。自定义列的值存 {@link PersonExtra}。
  *
  * <p>{@code id_card} **单位内唯一**：唯一性由 {@code PersonService} 在「未删除」范围内校验，
@@ -48,7 +48,7 @@ public class Person {
     private String position;
 
     /**
-     * 人员类别（增补 v2 §42.1）：OFFICER=干部 / SOLDIER=战士 / null=未分类。
+     * 人员类别（增补 v2 §42.1）：MANAGER=管理人员 / STAFF=基层员工 / null=未分类。
      * 未提供时按「部职别」关键字自动推断，见 {@code com.example.duty.common.PersonTypes}。
      */
     @Column(name = "person_type", length = 16)
@@ -72,7 +72,7 @@ public class Person {
     @Column(name = "birth_month", length = 32)
     private String birthMonth;
 
-    /** 入党(团)时间，自由文本 */
+    /** 参加工作时间，自由文本 */
     @Column(name = "party_join", length = 32)
     private String partyJoin;
 
@@ -80,7 +80,7 @@ public class Person {
     @Column(name = "education", length = 32)
     private String education;
 
-    /** 军衔等级 */
+    /** 职级 */
     @Column(name = "rank_grade", length = 64)
     private String rankGrade;
 

@@ -27,7 +27,7 @@ public final class AuthContext {
         /**
          * 访客（增补 v2 §33）：可见范围由 org_id 推导（见 {@link ScopeService}），且**一律只读** ——
          * 录入/编辑/删除/完成/撤回/提醒/批量/回收站/备注/置顶/提醒设置，以及事项记录、周工作安排、
-         * 参会与公差勤务的写，全部 403；唯一例外是记事本（GET/PUT /api/notepad）。
+         * 参会与公共勤务的写，全部 403；唯一例外是记事本（GET/PUT /api/notepad）。
          */
         public boolean isVisitor() {
             return "GUEST".equals(role);

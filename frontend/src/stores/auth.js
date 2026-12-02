@@ -46,7 +46,7 @@ export const useAuthStore = defineStore('auth', {
     isHq: (s) => s.user?.role === 'HQ',
     /**
      * 访客（增补 v2 第 31.4 节）：只读角色。
-     * 可见范围与中心一致（通知/事项记录/周工作安排/公差勤务），但没有任何写权限：
+     * 可见范围与中心一致（通知/事项记录/周工作安排/公共勤务），但没有任何写权限：
      * 不能录入/编辑/删除/完成/撤回/提醒下级，也进不了账号管理、系统维护、回收站、参会任务统计表。
      */
     isVisitor: (s) => s.user?.role === 'GUEST',
@@ -60,7 +60,7 @@ export const useAuthStore = defineStore('auth', {
      * visitorLevel = null（非访客）/ 'HQ' / 'DEPT' / 'TECH'
      */
     visitorLevel: (s) => visitorLevelOf(s.user),
-    /** 中心级访客：导航与中心一致（通知 / 事项记录 / 周工作安排 / 公差勤务） */
+    /** 中心级访客：导航与中心一致（通知 / 事项记录 / 周工作安排 / 公共勤务） */
     isVisitorCamp: (s) => s.user?.role === 'GUEST' && visitorLevelOf(s.user) === 'HQ',
     /** 部门级访客：导航与该连一致 */
     isVisitorUnit: (s) => s.user?.role === 'GUEST' && visitorLevelOf(s.user) === 'DEPT',

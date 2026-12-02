@@ -76,8 +76,8 @@ const groups = computed(() => {
   const soldier = groupOf(d.soldier)
   return [
     { key: 'total', label: '在位率', ...total },
-    { key: 'officer', label: '干部', ...officer },
-    { key: 'soldier', label: '战士', ...soldier }
+    { key: 'officer', label: '管理人员', ...officer },
+    { key: 'soldier', label: '基层员工', ...soldier }
   ]
 })
 

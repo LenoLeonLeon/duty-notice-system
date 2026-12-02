@@ -17,7 +17,7 @@
           <el-option label="全部" value="" />
           <el-option v-for="o in orgs" :key="o.id" :label="o.name" :value="o.id" />
         </el-select>
-        <!-- §42.3 人员类别筛选：全部 / 干部 / 战士 / 未分类 → personType=OFFICER|SOLDIER|NONE -->
+        <!-- §42.3 人员类别筛选：全部 / 管理人员 / 基层员工 / 未分类 → personType=MANAGER|STAFF|NONE -->
         <el-select
           v-model="personTypeFilter"
           class="f-type"
@@ -169,7 +169,7 @@
                 :class="statusPillClass(row)">{{ statusText(row) || '—' }}</span>
           <span v-else-if="col.isStatus" class="cell-text">{{ statusField(row, col.key) || '—' }}</span>
           <span v-else-if="col.isCustom" class="cell-text">{{ customValue(row, col.key) || '—' }}</span>
-          <!-- §42.3 人员类别：干部 / 战士 / — -->
+          <!-- §42.3 人员类别：管理人员 / 基层员工 / — -->
           <span v-else-if="col.key === 'personType'" class="cell-text" data-testid="cell-person-type">
             {{ personTypeTextOf(row) }}
           </span>
@@ -263,7 +263,7 @@
           <el-form-item v-for="col in EDITABLE_FIXED_COLUMNS" :key="col.key" :label="col.label">
             <el-input v-model="form[col.key]" placeholder="可空" />
           </el-form-item>
-          <!-- §42.3 编辑弹窗的人员类别下拉（干部 / 战士 / 未分类），可手工改 -->
+          <!-- §42.3 编辑弹窗的人员类别下拉（管理人员 / 基层员工 / 未分类），可手工改 -->
           <el-form-item label="人员类别">
             <el-select v-model="form.personType" placeholder="未分类" style="width: 100%" data-testid="form-person-type">
               <el-option v-for="o in personTypeChoices" :key="o.value" :label="o.label" :value="o.value" />
@@ -330,11 +330,11 @@ const ownOrgName = computed(() => {
 const orgs = ref(UNIT_OPTIONS.map((o) => ({ id: o.id, name: o.name })))
 const orgFilter = ref('')
 const keyword = ref('')
-/** §42.3 人员类别筛选：''＝全部，OFFICER / SOLDIER / NONE */
+/** §42.3 人员类别筛选：''＝全部，MANAGER / STAFF / NONE */
 const personTypeFilter = ref('')
 /** 顶部筛选的选项（含「全部」） */
 const personTypeOptions = PERSON_TYPE_FILTER_OPTIONS
-/** 弹窗下拉的选项（干部 / 战士 / 未分类，没有「全部」） */
+/** 弹窗下拉的选项（管理人员 / 基层员工 / 未分类，没有「全部」） */
 const personTypeChoices = PERSON_TYPE_OPTIONS
 const page = ref(1)
 const size = ref(50)
@@ -830,7 +830,7 @@ function openEdit(row) {
   if (unitLocked.value && ownOrgId.value) form.orgId = ownOrgId.value
   // §42.3：下拉预填当前值（后端 personType 为 null／未分类 → NONE，保存时再转 null）
   const code = String(row.personType ?? row.person_type ?? '').toUpperCase()
-  form.personType = code === 'OFFICER' || code === 'SOLDIER' ? code : 'NONE'
+  form.personType = code === 'MANAGER' || code === 'STAFF' ? code : 'NONE'
   customFormColumns.value.forEach((c) => {
     formExtra[c.key] = customValue(row, c.key) || ''
   })
@@ -845,7 +845,7 @@ function buildPayload() {
     payload[c.key] = form[c.key] ?? ''
   })
   // §42.3：NONE＝未分类，后端按「不落库」处理（§42.1 未分类存 null）
-  payload.personType = form.personType === 'OFFICER' || form.personType === 'SOLDIER' ? form.personType : null
+  payload.personType = form.personType === 'MANAGER' || form.personType === 'STAFF' ? form.personType : null
   // 自定义列的值走后端的 extras（§37.2 person_extra）
   payload.extras = { ...formExtra }
   return payload
@@ -975,7 +975,7 @@ async function doExport() {
       row.seq ?? rowIndex(i),
       ...custom.map((c) => {
         if (c.isCustom) return customValue(row, c.key)
-        // §42.4：人员类别按中文导出（干部/战士/未分类），与后端表头口径一致
+        // §42.4：人员类别按中文导出（管理人员/基层员工/未分类），与后端表头口径一致
         if (c.key === 'personType') {
           const txt = personTypeTextOf(row)
           return txt === '—' ? '未分类' : txt

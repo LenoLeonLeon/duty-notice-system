@@ -42,7 +42,7 @@ import java.util.Map;
  *   <li>二、待完成工作：<b>notice_date = 今天</b> 且 complete=0（增补 v2 §24.1 覆盖 §22.3 的 created_at 口径）</li>
  *   <li>三、长期工作：<b>notice_date 早于今天</b> 且 complete=0（同上）</li>
  * </ul>
- * 所有查询都带 deleted=0；分组固定 军事 / 政工 / 后勤 / 其他；空分类不出小标题，空章节出占位行。
+ * 所有查询都带 deleted=0；分组固定 安全生产 / 宣传文化 / 物资保障 / 其他；空分类不出小标题，空章节出占位行。
  */
 @Service
 public class DiaryService {
@@ -50,7 +50,7 @@ public class DiaryService {
     private static final Logger log = LoggerFactory.getLogger(DiaryService.class);
 
     /** 业务口固定顺序（§22.3） */
-    private static final List<String> CATEGORY_ORDER = List.of("军事", "政工", "后勤", "其他");
+    private static final List<String> CATEGORY_ORDER = List.of("安全生产", "宣传文化", "物资保障", "其他");
     /** 未分类/脏数据归到「其他」，保证不丢数据 */
     private static final String FALLBACK_CATEGORY = "其他";
 
@@ -225,7 +225,7 @@ public class DiaryService {
 
     /**
      * 今日统计：{@code entered / completedTotal / completedToday / completedPrev / received /
-     * byCategory{军事|政工|后勤|其他:{entered,completed}}}。
+     * byCategory{安全生产|宣传文化|物资保障|其他:{entered,completed}}}。
      *
      * <p>统计口径与列表完全一致：排除软删除、{@code PRIVATE} 仅创建者可见、
      * {@code DEPT} 只看接收单位含本单位的通知（{@code HQ}/{@code ADMIN} 不做接收单位过滤）。
@@ -320,7 +320,7 @@ public class DiaryService {
     /**
      * 今日统计（增补 v2 §29.3）：<b>不输出表格</b>，改写成一段中文描述。
      * <p>格式固定，数字口径全部来自 {@link #summary(LocalDate)}，与列表一致：
-     * <pre>今日共接收通知 5 件，其中军事 1 件、政工 1 件、后勤 3 件、其他 0 件；
+     * <pre>今日共接收通知 5 件，其中安全生产 1 件、宣传文化 1 件、物资保障 3 件、其他 0 件；
      * 当日完成 2 件（其中当日工作 1 件、前期工作 1 件）。
      * 截至今日累计接收通知 45 件，已完成 12 件，通知完结率 26.7%。</pre>
      */

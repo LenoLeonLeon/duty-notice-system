@@ -20,12 +20,12 @@ export const UNIT_OPTIONS = [
 export const STATUS_STATES = ['在位', '请假', '出差', '学习', '住院', '其他']
 
 /**
- * §42 人员类别：OFFICER 干部 / SOLDIER 战士 / NONE 未分类。
+ * §42 人员类别：MANAGER 管理人员 / STAFF 基层员工 / NONE 未分类。
  * NONE 只作为「筛选参数」与「下拉取值」存在，后端不落库（未分类一律存 null）。
  */
 export const PERSON_TYPE_OPTIONS = [
-  { value: 'OFFICER', label: '干部' },
-  { value: 'SOLDIER', label: '战士' },
+  { value: 'MANAGER', label: '管理人员' },
+  { value: 'STAFF', label: '基层员工' },
   { value: 'NONE', label: '未分类' }
 ]
 
@@ -37,14 +37,14 @@ export const PERSON_TYPE_FILTER_OPTIONS = [
 
 /**
  * §42.3：「人员类别」列文案。
- * 后端 personTypeText 是权威值；为空或「未分类」时统一显示「—」（契约要求 干部/战士/—）。
+ * 后端 personTypeText 是权威值；为空或「未分类」时统一显示「—」（契约要求 管理人员/基层员工/—）。
  */
 export function personTypeTextOf(row) {
   if (!row) return '—'
   const text = row.personTypeText ?? row.person_type_text ?? ''
   const code = String(row.personType ?? row.person_type ?? '').toUpperCase()
-  if (text === '干部' || code === 'OFFICER') return '干部'
-  if (text === '战士' || code === 'SOLDIER') return '战士'
+  if (text === '管理人员' || code === 'MANAGER') return '管理人员'
+  if (text === '基层员工' || code === 'STAFF') return '基层员工'
   return '—'
 }
 
@@ -66,9 +66,9 @@ export const FIXED_COLUMNS = [
   { key: 'nativePlace', snake: 'native_place', label: '籍贯', width: 140 },
   { key: 'nation', snake: 'nation', label: '民族', width: 100 },
   { key: 'birthMonth', snake: 'birth_month', label: '出生年月', width: 140 },
-  { key: 'partyJoin', snake: 'party_join', label: '入党(团)时间', width: 178 },
+  { key: 'partyJoin', snake: 'party_join', label: '参加工作时间', width: 178 },
   { key: 'education', snake: 'education', label: '文化程度', width: 130 },
-  { key: 'rankGrade', snake: 'rank_grade', label: '军衔等级', width: 140 },
+  { key: 'rankGrade', snake: 'rank_grade', label: '职级', width: 140 },
   { key: 'dutyLevel', snake: 'duty_level', label: '职务层级', width: 140 },
   { key: 'treatment', snake: 'treatment', label: '待遇级别及时间', width: 220 },
   { key: 'school', snake: 'school', label: '毕业院校', width: 200 },

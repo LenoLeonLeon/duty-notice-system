@@ -36,7 +36,7 @@ public class AiService {
 
     private static final Logger log = LoggerFactory.getLogger(AiService.class);
 
-    private static final Set<String> CATEGORIES = Set.of("军事", "政工", "后勤", "其他");
+    private static final Set<String> CATEGORIES = Set.of("安全生产", "宣传文化", "物资保障", "其他");
     private static final int RAW_LIMIT = 2000;
     /** 节点与基准日最多相差的年数（§24.2 后端二次校验） */
     private static final int MAX_YEARS = 3;
@@ -315,13 +315,13 @@ public class AiService {
      */
     private String systemPrompt(LocalDate baseDate) {
         LocalDate base = baseDate == null ? LocalDate.now() : baseDate;
-        return "你是部队值班通知解析器。只输出一个 JSON 对象，不要输出解释文字，不要 markdown 代码块。\n"
+        return "你是单位值班通知解析器。只输出一个 JSON 对象，不要输出解释文字，不要 markdown 代码块。\n"
                 + "输出字段固定为：\n"
-                + "{\"title\":\"20字以内简要标题\",\"category\":\"军事|政工|后勤|其他\","
+                + "{\"title\":\"20字以内简要标题\",\"category\":\"安全生产|宣传文化|物资保障|其他\","
                 + "\"nodes\":[{\"date\":\"yyyy-MM-dd\",\"time\":\"HH:mm\",\"label\":\"节点说明\"}],"
                 + "\"contact\":\"联系人姓名\",\"phone\":\"联系方式\"}\n"
                 + "规则：\n"
-                + "1) category 必须从 军事、政工、后勤、其他 中四选一。\n"
+                + "1) category 必须从 安全生产、宣传文化、物资保障、其他 中四选一。\n"
                 + "2) nodes 是正文里的时间节点，按时间升序；date 用 yyyy-MM-dd；time 用 HH:mm，"
                 + "没有明确时刻就填 23:59。\n"
                 + "3) 基准日期是 " + base + "（" + weekName(base.getDayOfWeek()) + "）。"
@@ -653,14 +653,14 @@ public class AiService {
                 return cand;
             }
         }
-        if (c.contains("军事") || c.contains("训练") || c.contains("演习") || c.contains("战备")) {
-            return "军事";
+        if (c.contains("安全生产") || c.contains("训练") || c.contains("演练") || c.contains("应急")) {
+            return "安全生产";
         }
-        if (c.contains("政治") || c.contains("党政") || c.contains("组织")) {
-            return "政工";
+        if (c.contains("思想") || c.contains("党政") || c.contains("组织")) {
+            return "宣传文化";
         }
         if (c.contains("保障") || c.contains("物资") || c.contains("油料")) {
-            return "后勤";
+            return "物资保障";
         }
         return null;
     }
@@ -668,19 +668,19 @@ public class AiService {
     /** 关键词映射分类（回退用）。 */
     private String guessCategory(String content) {
         String t = content == null ? "" : content;
-        int military = score(t, "军事", "训练", "演习", "战备", "演练", "实弹", "枪", "弹药",
-                "哨兵", "执勤", "巡逻", "方案", "拉动", "紧急集合");
-        int political = score(t, "政工", "政治", "党建", "党委", "党支部", "思想", "教育",
-                "宣传", "组织生活", "谈心", "表彰", "典型");
-        int logistics = score(t, "后勤", "物资", "油料", "被装", "伙食", "给养", "车辆",
-                "装备", "维修", "保障", "卫勤", "医疗", "中心房");
+        int military = score(t, "安全生产", "训练", "演练", "应急", "演练", "实操", "器材", "器材",
+                "巡检", "值班", "巡查", "方案", "应急响应", "应急集合");
+        int political = score(t, "宣传文化", "思想", "党建", "党委", "党支部", "思想", "教育",
+                "宣传", "团队活动", "谈心", "表彰", "典型");
+        int logistics = score(t, "物资保障", "物资", "油料", "装备", "伙食", "补给", "车辆",
+                "装备", "维修", "保障", "医疗", "医疗", "中心房");
         if (military == 0 && political == 0 && logistics == 0) {
             return "其他";
         }
         if (military >= political && military >= logistics) {
-            return "军事";
+            return "安全生产";
         }
-        return political >= logistics ? "政工" : "后勤";
+        return political >= logistics ? "宣传文化" : "物资保障";
     }
 
     private static int score(String text, String... keywords) {

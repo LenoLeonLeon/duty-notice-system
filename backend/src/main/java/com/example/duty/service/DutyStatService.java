@@ -25,7 +25,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 公差勤务统计（增补 v2 §25.3）。
+ * 公共勤务统计（增补 v2 §25.3）。
  *
  * <p><b>共享表</b>：所有账号都能看到全部行；<b>改/删仅限录入人</b>（{@code owner_user_id}），
  * 越权一律返回 {@code code=403}。
@@ -38,7 +38,7 @@ public class DutyStatService {
     /** 单位（选择项） */
     private static final Set<String> UNITS = Set.of("一部", "二部", "技术组", "中心");
     /** 类型（选择项） */
-    private static final Set<String> DUTY_TYPES = Set.of("风气监督员", "军体教员", "大公差", "小公差");
+    private static final Set<String> DUTY_TYPES = Set.of("纪律监督员", "文体教员", "大型勤务", "小型勤务");
 
     private static final int PERSON_MAX = 100;
     private static final int TIME_MAX = 100;
@@ -154,7 +154,7 @@ public class DutyStatService {
         s.setCreatedAt(now);
         s.setUpdatedAt(now);
         statRepo.save(s);
-        log.info("账号 {} 新增公差勤务 #{}（{} / {}）", u.username(), s.getId(), s.getUnit(), s.getDutyType());
+        log.info("账号 {} 新增公共勤务 #{}（{} / {}）", u.username(), s.getId(), s.getUnit(), s.getDutyType());
         return view(s);
     }
 
@@ -166,7 +166,7 @@ public class DutyStatService {
         apply(s, body, u, false);
         s.setUpdatedAt(LocalDateTime.now());
         statRepo.save(s);
-        log.info("账号 {} 修改公差勤务 #{}", u.username(), id);
+        log.info("账号 {} 修改公共勤务 #{}", u.username(), id);
         return view(s);
     }
 
@@ -176,7 +176,7 @@ public class DutyStatService {
         DutyStat s = mustGet(id);
         assertOwner(s, u);
         statRepo.delete(s);
-        log.info("账号 {} 删除公差勤务 #{}", u.username(), id);
+        log.info("账号 {} 删除公共勤务 #{}", u.username(), id);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", id);
         data.put("deleted", true);
@@ -187,12 +187,12 @@ public class DutyStatService {
 
     private DutyStat mustGet(Long id) {
         return statRepo.findById(id)
-                .orElseThrow(() -> new BizException(BizException.NOT_FOUND, "公差勤务记录不存在：" + id));
+                .orElseThrow(() -> new BizException(BizException.NOT_FOUND, "公共勤务记录不存在：" + id));
     }
 
     private void assertOwner(DutyStat s, AuthContext.CurrentUser u) {
         if (!Objects.equals(s.getOwnerUserId(), u.userId())) {
-            throw new BizException(BizException.FORBIDDEN, "只能修改或删除自己录入的公差勤务");
+            throw new BizException(BizException.FORBIDDEN, "只能修改或删除自己录入的公共勤务");
         }
     }
 
@@ -216,7 +216,7 @@ public class DutyStatService {
             String trimmed = dutyType.trim();
             if (!DUTY_TYPES.contains(trimmed)) {
                 throw new BizException(BizException.BAD_REQUEST,
-                        "类型只能是 风气监督员 / 军体教员 / 大公差 / 小公差，实际为：" + dutyType);
+                        "类型只能是 纪律监督员 / 文体教员 / 大型勤务 / 小型勤务，实际为：" + dutyType);
             }
             s.setDutyType(trimmed);
         }
@@ -282,6 +282,6 @@ public class DutyStatService {
     }
 
     public static List<String> dutyTypeOptions() {
-        return List.of("风气监督员", "军体教员", "大公差", "小公差");
+        return List.of("纪律监督员", "文体教员", "大型勤务", "小型勤务");
     }
 }

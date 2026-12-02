@@ -53,7 +53,7 @@ let nextNodeId = 500
 let nextPlanId = 20
 let nextItemId = 200
 
-// ——— 增补 v2 第 25 节：备注 / 置顶 / 提醒 / 公差勤务 / 排班表（mock 侧状态，仅内存） ———
+// ——— 增补 v2 第 25 节：备注 / 置顶 / 提醒 / 公共勤务 / 排班表（mock 侧状态，仅内存） ———
 /** noticeId → { userId: content } */
 const REMARKS = new Map()
 /** `${userId}:${noticeId}` 置顶集合 */
@@ -88,11 +88,11 @@ function mockWeekSummary(p) {
   }
 }
 
-// 公差勤务共享表：预置几行（不同 owner，用来验证「别人的行操作列显示 —」）
+// 公共勤务共享表：预置几行（不同 owner，用来验证「别人的行操作列显示 —」）
 const DUTY_STATS = [
-  { id: 1, ownerUserId: 2, ownerName: '中心值班员', unit: '一部', dutyType: '风气监督员', person: '张三', timeText: '11月9日 上午', note: '大门岗' },
-  { id: 2, ownerUserId: 3, ownerName: '一部值班员', unit: '一部', dutyType: '大公差', person: '李四', timeText: '11月10日', note: '' },
-  { id: 3, ownerUserId: 5, ownerName: '技术组值班员', unit: '技术组', dutyType: '军体教员', person: '王五', timeText: '11月11日 下午', note: '体能训练' }
+  { id: 1, ownerUserId: 2, ownerName: '中心值班员', unit: '一部', dutyType: '纪律监督员', person: '张三', timeText: '11月9日 上午', note: '大门岗' },
+  { id: 2, ownerUserId: 3, ownerName: '一部值班员', unit: '一部', dutyType: '大型勤务', person: '李四', timeText: '11月10日', note: '' },
+  { id: 3, ownerUserId: 5, ownerName: '技术组值班员', unit: '技术组', dutyType: '文体教员', person: '王五', timeText: '11月11日 下午', note: '体能训练' }
 ]
 let nextDutyId = 3
 
@@ -103,7 +103,7 @@ const ATTEND_PERSONS = [
   { id: 3, name: '王五', sortNo: 3, deleted: 0 }
 ]
 const ATTEND_RECORDS = [
-  { id: 1, personId: 3, personName: '王五', startDate: '2026-11-10', endDate: '2026-11-10', type: 'MEETING', content: '战备会' },
+  { id: 1, personId: 3, personName: '王五', startDate: '2026-11-10', endDate: '2026-11-10', type: 'MEETING', content: '应急会' },
   { id: 2, personId: 2, personName: '李四', startDate: '2026-11-11', endDate: '2026-11-11', type: 'TASK', content: '通信线路检修' },
   { id: 3, personId: 1, personName: '张三', startDate: '2026-11-12', endDate: '2026-11-12', type: 'MEETING', content: '理论学习' }
 ]
@@ -260,7 +260,7 @@ function mkNotice(o) {
     id: ++nextNoticeId,
     title: o.title,
     content: o.content,
-    category: o.category || '军事',
+    category: o.category || '安全生产',
     note: o.note || '',
     workType: o.workType || 'SHORT',
     workTypeSub: o.workTypeSub || 'MULTI',
@@ -302,10 +302,10 @@ const NOTICES = [
     units: [mkUnit(2, 'UNVIEWED'), mkUnit(3, 'UNVIEWED'), mkUnit(4, 'UNVIEWED')]
   }),
   mkNotice({
-    title: '关于开展冬季战备值班检查的通知',
+    title: '关于开展冬季应急值班检查的通知',
     content:
-      '各部门：\n为检验冬季战备值班落实情况，定于 11 月 20 日前上报值班表，11 月 25 日组织现场验收。\n请各单位高度重视，按时间节点报送材料，逾期视为未完成。\n内容较长段落用于验证「详细」模式截断与悬浮查看全文的效果。'.repeat(2),
-    category: '军事',
+      '各部门：\n为检验冬季应急值班落实情况，定于 11 月 20 日前上报值班表，11 月 25 日组织现场验收。\n请各单位高度重视，按时间节点报送材料，逾期视为未完成。\n内容较长段落用于验证「详细」模式截断与悬浮查看全文的效果。'.repeat(2),
+    category: '安全生产',
     note: '值班室留存一份纸质版',
     workType: 'SHORT',
     workTypeSub: 'MULTI',
@@ -320,9 +320,9 @@ const NOTICES = [
     units: [mkUnit(2, 'VIEWED'), mkUnit(3, 'ACCEPTED'), mkUnit(4, 'UNVIEWED')]
   }),
   mkNotice({
-    title: '政工教育材料报送',
-    content: '请各单位于本周五前将季度政工教育材料报送中心办公室。',
-    category: '政工',
+    title: '宣传文化教育材料报送',
+    content: '请各单位于本周五前将季度宣传文化教育材料报送中心办公室。',
+    category: '宣传文化',
     note: '',
     workType: 'SHORT',
     workTypeSub: 'FAR_SINGLE',
@@ -333,9 +333,9 @@ const NOTICES = [
     units: [mkUnit(2, 'DONE'), mkUnit(3, 'DONE'), mkUnit(4, 'VIEWED')]
   }),
   mkNotice({
-    title: '后勤物资清点',
-    content: '各部门按季度清点后勤物资，形成台账备查，12 月中旬前完成。',
-    category: '后勤',
+    title: '物资保障物资清点',
+    content: '各部门按季度清点物资保障物资，形成台账备查，12 月中旬前完成。',
+    category: '物资保障',
     note: '台账模板见中心办公室共享目录',
     workType: 'LONG',
     workTypeSub: 'FAR_SINGLE',
@@ -584,7 +584,7 @@ function handle(method, path, query, body) {
         message: 'ok',
         data: {
           title: (content.split(/[。\n！？]/)[0] || '未命名通知').slice(0, 20),
-          category: /政工/.test(content) ? '政工' : /后勤|物资/.test(content) ? '后勤' : '军事',
+          category: /宣传文化/.test(content) ? '宣传文化' : /物资保障|物资/.test(content) ? '物资保障' : '安全生产',
           nodes,
           // 增补 v2 第 24.3 节：联系人 / 联系方式（AI 抽不到时后端会正则兜底）
           contact: (content.match(/联系人[:：]?\s*([\u4e00-\u9fa5]{2,5})/) || [])[1] || null,
@@ -817,7 +817,7 @@ function handle(method, path, query, body) {
   if ((m === '/backups/run' || m === '/backups/yearly') && method === 'post') {
     return { status: 200, payload: { code: 0, message: 'ok', data: { success: true } } }
   }
-  // ——— 增补 v2 第 25.3 节：公差勤务统计（共享表，改/删仅限本人行） ———
+  // ——— 增补 v2 第 25.3 节：公共勤务统计（共享表，改/删仅限本人行） ———
   if (m === '/duty-stats' || m.startsWith('/duty-stats/')) {
     const u = currentUser()
     const view = (r) => ({ ...r, mine: Number(r.ownerUserId) === Number(u.id) })
@@ -1105,7 +1105,7 @@ function isRoutineEnabled(t) {
 // 旧口径样本（无 dueRule）：改造前录入的数据继续按「无规则」解析路径显示与滚动
 seedRoutine({ title: '每日交接班（旧数据·无规则）', cycle: 'DAILY', period: 'AM', dueDate: todayStr(), dueTime: '08:00' })
 seedRoutine({ title: '每周一报送值班表', cycle: 'WEEKLY', dueRule: 'W1', dueTime: '09:00' })
-seedRoutine({ title: '每月底上报战备值班计划', cycle: 'MONTHLY', dueRule: 'M_END', dueTime: '17:00' })
+seedRoutine({ title: '每月底上报应急值班计划', cycle: 'MONTHLY', dueRule: 'M_END', dueTime: '17:00' })
 seedRoutine({ title: '每季度末整理装备台账', cycle: 'QUARTERLY', dueRule: 'Q_END', dueTime: '16:00' })
 seedRoutine({ title: '每年年初制定年度值班方案', cycle: 'YEARLY', dueRule: 'Y_START', dueTime: '09:00' })
 // 每日、今天到点 → 默认就是「提示中」行（黄底 + 置顶），用于验证「完成本期」

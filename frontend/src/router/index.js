@@ -54,10 +54,10 @@ const routes = [
     path: '/duty-stats',
     name: 'duty-stats',
     component: () => import('../views/DutyStatsView.vue'),
-    meta: { title: '公差勤务' }
+    meta: { title: '公共勤务' }
   },
   {
-    // 增补 v2 第 37.1 节：人员管理（与通知、公差勤务同级），紧接「公差勤务」之后。
+    // 增补 v2 第 37.1 节：人员管理（与通知、公共勤务同级），紧接「公共勤务」之后。
     // 可见：ADMIN / HQ / DEPT 以及访客（GUEST 只读，页内写按钮由页面按角色隐藏）。
     path: '/personnel',
     name: 'personnel',

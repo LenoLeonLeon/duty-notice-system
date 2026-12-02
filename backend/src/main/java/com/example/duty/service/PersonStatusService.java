@@ -293,7 +293,7 @@ public class PersonStatusService {
      *       DEPT 本单位，访客按 {@link ScopeService} 推导）</li>
      *   <li>不在位 = 该人存在一条**当前账号可见**（{@link #visibleTo}，§41.2）、类型
      *       {@code ABSENT} 的记录，且「离队时间 &lt;= date」且「归队时间为空 或 &gt; date」</li>
-     *   <li>在位 = 其余所有人；干部/战士按 {@code person_type} 分组，未分类只进总计</li>
+     *   <li>在位 = 其余所有人；管理人员/基层员工按 {@code person_type} 分组，未分类只进总计</li>
      *   <li>rate = inPlace / total × 100，保留一位小数（HALF_UP）；total=0 时 0.0</li>
      * </ul>
      */
@@ -336,12 +336,12 @@ public class PersonStatusService {
                 totalIn++;
             }
             String type = p.getPersonType();
-            if (PersonTypes.OFFICER.equals(type)) {
+            if (PersonTypes.MANAGER.equals(type)) {
                 officerTotal++;
                 if (inPlace) {
                     officerIn++;
                 }
-            } else if (PersonTypes.SOLDIER.equals(type)) {
+            } else if (PersonTypes.STAFF.equals(type)) {
                 soldierTotal++;
                 if (inPlace) {
                     soldierIn++;
@@ -978,7 +978,7 @@ public class PersonStatusService {
             typePersons.put(code, new java.util.HashSet<>());
         }
 
-        List<String> buckets = List.of(PersonTypes.OFFICER, PersonTypes.SOLDIER, PERSON_TYPE_NONE);
+        List<String> buckets = List.of(PersonTypes.MANAGER, PersonTypes.STAFF, PERSON_TYPE_NONE);
         Map<String, Integer> ptRecords = new LinkedHashMap<>();
         Map<String, Integer> ptDays = new LinkedHashMap<>();
         Map<String, java.util.Set<Long>> ptPersons = new LinkedHashMap<>();
@@ -1025,7 +1025,7 @@ public class PersonStatusService {
         List<Map<String, Object>> byPersonType = new ArrayList<>();
         for (String b : buckets) {
             int rec = ptRecords.getOrDefault(b, 0);
-            // 干部/战士 恒定输出（前端画固定两行）；未分类只在有数据时补一行，免得空行干扰
+            // 管理人员/基层员工 恒定输出（前端画固定两行）；未分类只在有数据时补一行，免得空行干扰
             if (PERSON_TYPE_NONE.equals(b) && rec == 0) {
                 continue;
             }
@@ -1086,10 +1086,10 @@ public class PersonStatusService {
 
     /** 人员类别 → 统计桶（空 / 非法一律进「未分类」）。 */
     private static String bucketOf(String personType) {
-        if (PersonTypes.OFFICER.equals(personType)) {
-            return PersonTypes.OFFICER;
+        if (PersonTypes.MANAGER.equals(personType)) {
+            return PersonTypes.MANAGER;
         }
-        return PersonTypes.SOLDIER.equals(personType) ? PersonTypes.SOLDIER : PERSON_TYPE_NONE;
+        return PersonTypes.STAFF.equals(personType) ? PersonTypes.STAFF : PERSON_TYPE_NONE;
     }
 
     /** 同一人的聚合键：记录上的 person_id。 */
@@ -1121,7 +1121,7 @@ public class PersonStatusService {
 
     /**
      * GET /api/person-status/yearly/export?year=&amp;orgId= → 两个 sheet：
-     * 「统计」（类型 × 干部/战士 的人次与天数 + 合计行）、「明细」（12 列）。
+     * 「统计」（类型 × 管理人员/基层员工 的人次与天数 + 合计行）、「明细」（12 列）。
      * 文件名 {@code 人员在位年度统计-<年份>-<单位>.xlsx}。
      */
     @Transactional(readOnly = true)
@@ -1197,12 +1197,12 @@ public class PersonStatusService {
         return rows;
     }
 
-    /** 「统计」sheet：类型 × 干部/战士 的人次与天数 + 合计行。 */
+    /** 「统计」sheet：类型 × 管理人员/基层员工 的人次与天数 + 合计行。 */
     private void writeStatSheet(XSSFWorkbook wb, Styles st, int y, String orgName,
                                 List<Map<String, Object>> byType, Map<String, Object> summary,
                                 List<YearRow> detail) {
         Sheet sheet = wb.createSheet("统计");
-        String[] heads = {"在外类型", "干部人次", "干部天数", "战士人次", "战士天数",
+        String[] heads = {"在外类型", "管理人员人次", "管理人员天数", "基层员工人次", "基层员工天数",
                 "未分类人次", "未分类天数", "人次合计", "天数合计"};
         Row title = sheet.createRow(0);
         Cell tc = title.createCell(0);
@@ -1226,8 +1226,8 @@ public class PersonStatusService {
         int[] totals = new int[7];
         for (Map<String, Object> m : byType) {
             String code = objStr(m.get("typeCode"));
-            int[] off = crossOf(detail, code, PersonTypes.OFFICER);
-            int[] sol = crossOf(detail, code, PersonTypes.SOLDIER);
+            int[] off = crossOf(detail, code, PersonTypes.MANAGER);
+            int[] sol = crossOf(detail, code, PersonTypes.STAFF);
             int[] non = crossOf(detail, code, PERSON_TYPE_NONE);
             int recSum = off[0] + sol[0] + non[0];
             int daySum = off[1] + sol[1] + non[1];

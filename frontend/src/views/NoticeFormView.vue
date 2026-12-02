@@ -136,7 +136,7 @@ import { parseFriendlyDate } from '../utils/parseFriendlyDate.js'
 import { formatDate, formatDateTime, todayLocalDate } from '../utils/time.js'
 import { buildContactNote } from '../utils/aiNote.js'
 
-const CATEGORIES = ['军事', '政工', '后勤', '其他']
+const CATEGORIES = ['安全生产', '宣传文化', '物资保障', '其他']
 // 粘贴后自动触发一次 AI 识别（dev 可关：VITE_AUTO_AI_PARSE_ON_PASTE=false）
 const AUTO_AI_ON_PASTE = String(import.meta.env.VITE_AUTO_AI_PARSE_ON_PASTE ?? 'true') !== 'false'
 
@@ -160,7 +160,7 @@ let autoParsed = false
 const form = reactive({
   title: '',
   content: '',
-  category: '军事',
+  category: '安全生产',
   // 增补 v2 第 24.1 节：通知日期，默认今天；补录前期通知可改成过去的日期
   noticeDate: todayLocalDate(),
   note: '',
@@ -223,7 +223,7 @@ async function loadDetail() {
     const d = await noticeApi.detail(route.params.id)
     form.title = d.title || ''
     form.content = d.content || ''
-    form.category = CATEGORIES.includes(d.category) ? d.category : '军事'
+    form.category = CATEGORIES.includes(d.category) ? d.category : '安全生产'
     // 编辑已有通知：回填原「通知日期」；老数据没有该字段时退回今天
     form.noticeDate = formatDate(d.noticeDate, '') || todayLocalDate()
     form.note = d.note || ''

@@ -229,7 +229,7 @@
             :rows="4"
             maxlength="500"
             show-word-limit
-            placeholder="例如：战备值班会议 / 通信线路检修"
+            placeholder="例如：应急值班会议 / 通信线路检修"
             data-testid="form-content"
           />
         </el-form-item>

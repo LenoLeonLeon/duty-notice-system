@@ -4,7 +4,7 @@
       <el-card shadow="never" class="card" body-style="padding: 16px 18px 18px">
         <div class="bar">
           <div class="bar-left">
-            <span class="page-title">公差勤务</span>
+            <span class="page-title">公共勤务</span>
             <span class="muted">共享表 · 所有账号都能看，只能改/删自己录的行</span>
           </div>
           <div class="bar-right">
@@ -70,7 +70,7 @@
           type="error"
           :closable="false"
           show-icon
-          :title="`公差勤务加载失败：${loadError}`"
+          :title="`公共勤务加载失败：${loadError}`"
         >
           <div class="err-row">
             <span>接口暂不可用时可稍后重试；若刚部署新版本，请确认后端已启动。</span>
@@ -96,7 +96,7 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="公差勤务类型" width="152">
+          <el-table-column label="公共勤务类型" width="152">
             <template #default="{ row }">
               <el-select v-if="isEditing(row)" v-model="editDraft.dutyType" size="default" class="cell-select">
                 <el-option v-for="t in DUTY_TYPES" :key="t" :label="t" :value="t" />
@@ -159,14 +159,14 @@
       </el-card>
 
       <!-- 新增一行：单位默认＝自己单位 -->
-      <el-dialog v-model="createVisible" title="新增公差勤务" width="520px">
+      <el-dialog v-model="createVisible" title="新增公共勤务" width="520px">
         <el-form :model="createDraft" label-width="120px">
           <el-form-item label="单位">
             <el-select v-model="createDraft.unit" placeholder="选择单位" style="width: 100%">
               <el-option v-for="u in UNITS" :key="u" :label="u" :value="u" />
             </el-select>
           </el-form-item>
-          <el-form-item label="公差勤务类型">
+          <el-form-item label="公共勤务类型">
             <el-select v-model="createDraft.dutyType" placeholder="选择类型" style="width: 100%">
               <el-option v-for="t in DUTY_TYPES" :key="t" :label="t" :value="t" />
             </el-select>
@@ -199,7 +199,7 @@ import { useAuthStore } from '../stores/auth.js'
 
 // 契约 25.3：单位与类型都是固定选项，不走后端字典
 const UNITS = ['一部', '二部', '技术组']
-const DUTY_TYPES = ['风气监督员', '军体教员', '大公差', '小公差']
+const DUTY_TYPES = ['纪律监督员', '文体教员', '大型勤务', '小型勤务']
 
 const auth = useAuthStore()
 /** 增补 v2 第 33.2 节：访客只读 —— 新增/编辑/删除全部隐藏（查找、统计、刷新是读操作，保留） */
@@ -314,7 +314,7 @@ async function doCreate() {
     return
   }
   if (!createDraft.dutyType) {
-    ElMessage.warning('请选择公差勤务类型')
+    ElMessage.warning('请选择公共勤务类型')
     return
   }
   creating.value = true
@@ -375,7 +375,7 @@ async function removeRow(row) {
   try {
     await ElMessageBox.confirm(
       `确认删除这一行？\n${row.unit || ''} / ${row.dutyType || ''} / ${row.person || ''} / ${row.timeText || ''}`,
-      '删除公差勤务',
+      '删除公共勤务',
       { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'warning' }
     )
   } catch (e) {

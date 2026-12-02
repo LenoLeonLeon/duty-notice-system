@@ -260,7 +260,7 @@ export const weekPlanApi = {
     http.get('/week-plans/export-range', { params: { from, to }, responseType: 'blob', timeout: 300000 })
 }
 
-// ——— 公差勤务统计（增补 v2 第 25.3 节，共享表：全员可见，改/删仅限本人行） ———
+// ——— 公共勤务统计（增补 v2 第 25.3 节，共享表：全员可见，改/删仅限本人行） ———
 export const dutyStatApi = {
   /** GET /api/duty-stats?keyword=&unit=&dutyType=&sort=&order= → 全部行（含 ownerUserId） */
   list: (params) => http.get('/duty-stats', { params: compactQuery(params) }),

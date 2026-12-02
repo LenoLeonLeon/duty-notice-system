@@ -57,7 +57,7 @@ public class NoticeService {
 
     private static final Logger log = LoggerFactory.getLogger(NoticeService.class);
 
-    private static final Set<String> CATEGORIES = Set.of("军事", "政工", "后勤", "其他");
+    private static final Set<String> CATEGORIES = Set.of("安全生产", "宣传文化", "物资保障", "其他");
     /** 增补 v2 §34.2 第 6 条：列表 size 上限 100 */
     private static final int PAGE_SIZE_MAX = 100;
 

@@ -104,9 +104,9 @@ public class PersonService {
             new FixedColumn("nativePlace", "籍贯"),
             new FixedColumn("nation", "民族"),
             new FixedColumn("birthMonth", "出生年月"),
-            new FixedColumn("partyJoin", "入党(团)时间"),
+            new FixedColumn("partyJoin", "参加工作时间"),
             new FixedColumn("education", "文化程度"),
-            new FixedColumn("rankGrade", "军衔等级"),
+            new FixedColumn("rankGrade", "职级"),
             new FixedColumn("dutyLevel", "职务层级"),
             new FixedColumn("treatment", "待遇级别及时间"),
             new FixedColumn("school", "毕业院校"),
@@ -873,9 +873,9 @@ public class PersonService {
         if (notBlank(v)) {
             p.setBirthMonth(trimTo(v, MAX_SMALL));
         }
-        v = byLabel.get("入党(团)时间");
+        v = byLabel.get("参加工作时间");
         if (!notBlank(v)) {
-            v = byLabel.get("入党（团）时间");
+            v = byLabel.get("参加工作时间");
         }
         if (notBlank(v)) {
             p.setPartyJoin(trimTo(v, MAX_SMALL));
@@ -884,7 +884,7 @@ public class PersonService {
         if (notBlank(v)) {
             p.setEducation(trimTo(v, MAX_SMALL));
         }
-        v = byLabel.get("军衔等级");
+        v = byLabel.get("职级");
         if (notBlank(v)) {
             p.setRankGrade(trimTo(v, MAX_MID));
         }
@@ -1083,7 +1083,7 @@ public class PersonService {
         if (v != null) {
             p.setBirthMonth(v);
         }
-        v = trim(Json.str(body, "partyJoin", "party_join", "入党时间"), MAX_SMALL);
+        v = trim(Json.str(body, "partyJoin", "party_join", "参加工作时间"), MAX_SMALL);
         if (v != null) {
             p.setPartyJoin(v);
         }
@@ -1091,7 +1091,7 @@ public class PersonService {
         if (v != null) {
             p.setEducation(v);
         }
-        v = trim(Json.str(body, "rankGrade", "rank_grade", "军衔等级"), MAX_MID);
+        v = trim(Json.str(body, "rankGrade", "rank_grade", "职级"), MAX_MID);
         if (v != null) {
             p.setRankGrade(v);
         }

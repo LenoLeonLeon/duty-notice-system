@@ -67,7 +67,7 @@ public class AuthInterceptor implements HandlerInterceptor {
     /**
      * 访客一律只读（增补 v2 §33.2）：任何非 GET/HEAD/OPTIONS 的 /api 请求都 403，
      * 覆盖通知增删改/完成/撤回/提醒/批量/回收站、备注、置顶、提醒、事项记录、
-     * 周工作安排、参会与公差勤务——全部在这一个口子收口，不依赖各控制器自觉。
+     * 周工作安排、参会与公共勤务——全部在这一个口子收口，不依赖各控制器自觉。
      *
      * <p>唯一例外：记事本（{@code /api/notepad}，GET 读、PUT 写，各人存各人的）。
      * 登录接口不带令牌，本来就走不到这里。

@@ -32,7 +32,7 @@ public class Notice {
     @Column(name = "content", columnDefinition = "LONGTEXT")
     private String content;
 
-    /** 军事 / 政工 / 后勤 / 其他 */
+    /** 安全生产 / 宣传文化 / 物资保障 / 其他 */
     @Column(name = "category", length = 20)
     private String category;
 

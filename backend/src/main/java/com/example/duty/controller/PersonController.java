@@ -45,7 +45,7 @@ public class PersonController {
 
     // ==================== 人员 ====================
 
-    /** 列表；{@code personType=OFFICER|SOLDIER|NONE} 按人员类别筛选（非法值 400，§42.3）。 */
+    /** 列表；{@code personType=MANAGER|STAFF|NONE} 按人员类别筛选（非法值 400，§42.3）。 */
     @GetMapping
     public Map<String, Object> list(@RequestParam(required = false) Long orgId,
                                     @RequestParam(required = false) String keyword,

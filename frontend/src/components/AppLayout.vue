@@ -54,9 +54,9 @@ const menus = computed(() => {
   if (campView || unitView || auth.isVisitorTech) base.push({ path: '/weekly-plan', label: '周工作安排' })
   // 增补 v2 第 27.1 节：「会议统计」已下线，技术组只剩参会任务统计表
   if (techView) base.push({ path: '/attend-stats', label: '参会任务统计表' })
-  // 增补 v2 第 25.3 节：公差勤务统计是共享表，所有账号可见
-  if (auth.isLoggedIn) base.push({ path: '/duty-stats', label: '公差勤务' })
-  // 增补 v2 第 37.1 节：人员管理紧接「公差勤务」，ADMIN/HQ/DEPT 与访客均可见（访客只读）
+  // 增补 v2 第 25.3 节：公共勤务统计是共享表，所有账号可见
+  if (auth.isLoggedIn) base.push({ path: '/duty-stats', label: '公共勤务' })
+  // 增补 v2 第 37.1 节：人员管理紧接「公共勤务」，ADMIN/HQ/DEPT 与访客均可见（访客只读）
   if (auth.isLoggedIn) base.push({ path: '/personnel', label: '人员管理' })
   if (auth.isAdmin) {
     base.push({ path: '/admin/users', label: '账号管理' })

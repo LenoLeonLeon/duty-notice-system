@@ -83,7 +83,7 @@ public class AttendService {
         return s.equals(e) ? s.toString() : s + "~" + e;
     }
 
-    /** §31：清单里的工作内容，带类型前缀与具体时间（如「【会议】战备会（09:00-11:30）」）。 */
+    /** §31：清单里的工作内容，带类型前缀与具体时间（如「【会议】应急会（09:00-11:30）」）。 */
     private String listText(AttendRecord r) {
         String prefix = AttendRecord.TYPE_TASK.equals(r.getType()) ? "【任务】" : "【会议】";
         String time = (r.getTimeText() == null || r.getTimeText().isBlank())
