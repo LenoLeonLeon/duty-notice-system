@@ -293,7 +293,7 @@
     var box = $("whoBox");
     if (!user) { box.textContent = ""; hide(box); return; }
     box.innerHTML = "";
-    var roleText = { ADMIN: "管理员", HQ: "中心", DEPT: "部门" }[user.role] || user.role || "";
+    var roleText = { ADMIN: "管理员", HQ: "中心", DEPT: "分队" }[user.role] || user.role || "";
     box.innerHTML = "当前登录：<b>" + escapeHtml(user.displayName || user.username || "")
       + "</b>（" + escapeHtml(roleText) + "）";
     show(box);

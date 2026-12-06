@@ -13,7 +13,7 @@
               <span class="muted">已选 {{ selectedIds.length }} 周</span>
             </span>
             <el-button :loading="loading" @click="reload">刷新</el-button>
-            <!-- 增补 v2 第 28.2 节：导出下拉三选项 -->
+            <!-- 导出下拉三选项 -->
             <el-dropdown trigger="click" :disabled="forbidden" @command="onExportCommand">
               <el-button :loading="exporting" :disabled="forbidden" data-testid="export-dropdown">
                 导出表格<span class="caret">▾</span>
@@ -28,6 +28,10 @@
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
+            <!-- 周工作模板（本单位共用，按星期 × 上下午预置固定工作） -->
+            <el-button v-if="!readOnly" :disabled="forbidden" data-testid="open-template" @click="openTemplate">
+              模板
+            </el-button>
             <el-button v-if="!readOnly" type="primary" :loading="creating" :disabled="forbidden" @click="createWeek">
               + 新建一周
             </el-button>
@@ -75,7 +79,7 @@
         <!-- 每一周：折叠态只有一行标题；展开后四列表格 -->
         <div v-for="w in weeks" :key="w.id" class="week-block" :class="{ open: isOpen(w.id) }">
           <div class="week-head" role="button" tabindex="0" @click="toggle(w)" @keydown.enter.prevent="toggle(w)">
-            <!-- 增补 v2 第 28.2 节：勾选要导出的周 -->
+            <!-- 勾选要导出的周 -->
             <el-checkbox
               class="week-pick"
               :model-value="selectedIds.includes(w.id)"
@@ -88,6 +92,18 @@
             <span class="week-title">{{ titleOf(w) }}</span>
             <span class="week-count">{{ countOf(w) }}</span>
             <span class="head-gap"></span>
+            <!-- 把本单位模板套到这一周 -->
+            <el-button
+              v-if="!readOnly"
+              link
+              type="primary"
+              class="apply-tpl"
+              :loading="applyingId === w.id"
+              :data-testid="`apply-template-${w.id}`"
+              @click.stop="applyTemplate(w)"
+            >
+              按模板生成
+            </el-button>
             <el-button link type="primary" class="exp-week" @click.stop="exportWeek(w)">导出</el-button>
             <el-button v-if="!readOnly" link type="danger" class="del-week" @click.stop="removeWeek(w)">删除本周</el-button>
           </div>
@@ -205,7 +221,7 @@
               </el-table-column>
             </el-table>
 
-            <!-- 增补 v2 第 29.1 节：本周备注。表格最下方整行宽；失焦自动保存，空白提交=清空 -->
+            <!-- 本周备注。表格最下方整行宽；失焦自动保存，空白提交=清空 -->
             <div v-if="!detailOf(w.id).error" class="week-remark">
               <div class="rm-label">备注</div>
               <el-input
@@ -253,7 +269,105 @@
       </template>
     </el-dialog>
 
-    <!-- 增补 v2 第 28.2 节：按日期范围导出（与区间有交集的周都会导出） -->
+    <!-- 周工作模板（按星期 × 上午/下午分组，本单位共用一套） -->
+    <el-dialog
+      v-model="tplDialog"
+      title="周工作模板（本单位共用）"
+      width="980px"
+      append-to-body
+      @closed="cancelTplForm"
+    >
+      <div class="tpl-intro">按星期与上下午保存，套用到某一周时按日期自动对应</div>
+
+      <el-alert
+        v-if="tplError"
+        class="notice"
+        type="error"
+        :closable="false"
+        show-icon
+        :title="`模板加载失败：${tplError}`"
+      >
+        <div class="err-row">
+          <span>接口暂不可用时可稍后重试；若刚部署新版本，请确认后端已启动。</span>
+          <el-button link type="primary" @click="loadTemplate">点击重试</el-button>
+        </div>
+      </el-alert>
+
+      <div v-if="!tplError && !tplLoading && !tplItems.length" class="tpl-empty">
+        还没有固定工作，点各时段的＋添加
+      </div>
+
+      <table v-if="!tplError" v-loading="tplLoading" class="tpl-table">
+        <thead>
+          <tr>
+            <th class="th-week">星期</th>
+            <th v-for="p in PERIODS" :key="p" :class="p === '上午' ? 'th-am' : 'th-pm'">{{ p }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="wd in WEEKDAYS" :key="wd.value">
+            <td class="td-week">{{ wd.label }}</td>
+            <td v-for="p in PERIODS" :key="p" class="td-slot" :class="{ 'has-form': isTplEditing(wd.value, p) }">
+              <div v-for="it in tplItemsOf(wd.value, p)" :key="it.id" class="tpl-item">
+                <div class="ti-main">
+                  <span class="ti-content">{{ it.content }}</span>
+                  <span v-if="it.person" class="ti-person">{{ it.person }}</span>
+                </div>
+                <span class="ti-ops">
+                  <el-button link type="primary" :data-testid="`tpl-edit-${it.id}`" @click="editTplItem(it)">改</el-button>
+                  <el-button link type="danger" :data-testid="`tpl-del-${it.id}`" @click="removeTplItem(it)">删</el-button>
+                </span>
+              </div>
+
+              <div v-if="isTplEditing(wd.value, p)" class="tpl-form">
+                <el-input
+                  v-model="tplForm.content"
+                  size="small"
+                  class="tf-content"
+                  placeholder="内容，例如：值班电台例行检查"
+                  :data-testid="`tpl-input-content-${wd.value}-${p}`"
+                />
+                <el-input
+                  v-model="tplForm.person"
+                  size="small"
+                  class="tf-person"
+                  placeholder="人员（可留空）"
+                  :data-testid="`tpl-input-person-${wd.value}-${p}`"
+                />
+                <div class="tf-ops">
+                  <el-button
+                    type="primary"
+                    size="small"
+                    :loading="tplSaving"
+                    :data-testid="`tpl-save-${wd.value}-${p}`"
+                    @click="saveTplForm"
+                  >
+                    保存
+                  </el-button>
+                  <el-button size="small" @click="cancelTplForm">取消</el-button>
+                </div>
+              </div>
+              <el-button
+                v-else
+                link
+                type="primary"
+                class="tpl-add"
+                :data-testid="`tpl-add-${wd.value}-${p}`"
+                @click="startAddTplItem(wd.value, p)"
+              >
+                ＋ 添加
+              </el-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <template #footer>
+        <el-button @click="tplDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 按日期范围导出（与区间有交集的周都会导出） -->
     <el-dialog v-model="rangeDialog" title="按日期范围导出" width="460px" append-to-body>
       <div class="dlg-label">选择起止日期</div>
       <div class="range-row">
@@ -306,16 +420,38 @@ import {
 } from '../utils/weekPlanDate.js'
 
 const PERIODS = ['上午', '下午']
+/** 模板的星期维度（1=周一 … 7=周日，与后端 weekday 口径一致） */
+const WEEKDAYS = [
+  { value: 1, label: '周一' },
+  { value: 2, label: '周二' },
+  { value: 3, label: '周三' },
+  { value: 4, label: '周四' },
+  { value: 5, label: '周五' },
+  { value: 6, label: '周六' },
+  { value: 7, label: '周日' }
+]
 
 const auth = useAuthStore()
 const weeks = ref([])
 const loading = ref(false)
 const creating = ref(false)
 const forbidden = ref(false)
-/** 增补 v2 第 33.2 节：访客只读 —— 新建/删除/编辑行/备注全部隐藏或禁用（导出属于读操作，保留） */
+/** 访客只读 —— 新建/删除/编辑行/备注全部隐藏或禁用（导出属于读操作，保留） */
 const readOnly = computed(() => auth.isVisitor)
 const loadError = ref('')
 const exporting = ref(false)
+
+/** 周工作模板（本单位共用）弹窗状态 */
+const tplDialog = ref(false)
+const tplLoading = ref(false)
+const tplError = ref('')
+/** [{ id, weekday, period, content, person, sortNo }] */
+const tplItems = ref([])
+/** 当前处于编辑态的那一格：{ weekday, period, id, content, person }；null = 没有格子在编辑 */
+const tplForm = ref(null)
+const tplSaving = ref(false)
+/** 正在套模板的周 id（按钮 loading 用） */
+const applyingId = ref(null)
 
 /** 展开态缓存：id → { loading, items, error, loaded } */
 const details = reactive({})
@@ -333,13 +469,13 @@ function errText(e) {
   return e?.message || '未知错误'
 }
 
-/** 页面标题（增补 v2 第 25.1 节：标题带年份）；年份取「今天」所在年，不猜周 */
+/** 页面标题；年份取「今天」所在年，不猜周 */
 const pageTitle = computed(() => `${new Date().getFullYear()}年 周工作安排`)
 /** 后缀单位名用当前账号所属单位（中心/一部/二部/技术组） */
 const unitLabel = computed(() => auth.orgName || auth.roleText || '')
 
 /**
- * 折叠标题（增补 v2 第 25.1 节）：一律以后端返回的 weekTitle 为准，前端不自己拼年份；
+ * 折叠标题：一律以后端返回的 weekTitle 为准，前端不自己拼年份；
  * 后端还没返回该字段时，用带年份的本地兜底（跨年形如 2026年12月29日-2027年1月4日）。
  */
 function titleOf(w) {
@@ -351,7 +487,7 @@ function titleOf(w) {
   return weekTitleWithYear(w.weekStart, weekEndOf(w), unitLabel.value)
 }
 
-/* ——— 增补 v2 第 28.2 节：导出三选项（选中 / 全部 / 日期范围） ——— */
+/* ——— 导出三选项（选中 / 全部 / 日期范围） ——— */
 
 /** 勾选要导出的周 id */
 const selectedIds = ref([])
@@ -462,7 +598,7 @@ async function doExportRange() {
 }
 
 /**
- * GET /api/week-plans/{id}/export（增补 v2 第 25.1 节）——单周导出（周标题右侧的「导出」）
+ * GET /api/week-plans/{id}/export——单周导出（周标题右侧的「导出」）
  * 走 blob 下载，文件名从 Content-Disposition 的 filename*=UTF-8'' 解；接口没上线时只提示，不白屏。
  */
 async function exportWeek(w) {
@@ -478,7 +614,7 @@ function detailOf(id) {
       rows: [],
       error: '',
       loaded: false,
-      // 增补 v2 第 29.1 节：本周备注（remarkSaved 是服务端已确认的值，用来跳过无意义的 PUT）
+      // 本周备注（remarkSaved 是服务端已确认的值，用来跳过无意义的 PUT）
       remark: '',
       remarkSaved: '',
       remarkLoaded: false,
@@ -550,7 +686,7 @@ async function loadDetail(id, force) {
   try {
     const res = await weekPlanApi.detail(id)
     d.items = normalizeItems(res?.items)
-    // 增补 v2 第 29.1 节：详情里带 remark 就用它；后端还没上线该列时按空串处理（不报错）
+    // 详情里带 remark 就用它；后端还没上线该列时按空串处理（不报错）
     const rm = typeof res?.remark === 'string' ? res.remark : ''
     d.remark = rm
     d.remarkSaved = rm
@@ -563,7 +699,7 @@ async function loadDetail(id, force) {
       if (w) {
         w.weekStart = res.weekStart
         w.weekEnd = res.weekEnd || w.weekEnd
-        // 详情里的 title/weekTitle 同样权威（增补 v2 第 25.1 节：年份以后端为准）
+        // 详情里的 title/weekTitle 同样权威
         if (res.weekTitle) w.weekTitle = res.weekTitle
         if (res.title) w.title = res.title
       }
@@ -827,7 +963,7 @@ async function changeGroupPeriod(weekId, row) {
 /**
  * 内容与人员成对保存：draft 先 POST 换回 id，之后都走 PUT。
  *
- * 【增补 v2 第 28.1 节 · BUG 根因】POST /week-plans/{id}/items 旧实现返回的是整周详情
+ * 【· BUG 根因】POST /week-plans/{id}/items 旧实现返回的是整周详情
  * `detail(planId)`，其 data.id 是【周 id】。若把周 id 当行 id 写进 row.id：
  *   · 该 id 无对应行 → 后续 PUT 404，内容从未入库 → 离开页面就「消失」
  *   · 该 id 恰好命中别的周的行 → 改动写到别人那条 → 「串行」
@@ -895,7 +1031,7 @@ async function saveRow(weekId, row) {
 }
 
 /**
- * 增补 v2 第 29.1 节：本周备注失焦自动保存（PUT /api/week-plans/{id}/remark）。
+ * 本周备注失焦自动保存（PUT /api/week-plans/{id}/remark）。
  * 三条自律：
  *  1. 详情还没加载（按需加载）时绝不提交——否则会拿一个还没读到值的空串把线上备注清掉；
  *  2. 值与服务端已确认的值相同就不发请求（避免点进点出刷一堆 PUT）；
@@ -946,9 +1082,125 @@ async function removeRow(weekId, row) {
   }
 }
 
+/* ——— 周工作模板（按星期 × 上下午预置固定工作，本单位共用一套） ——— */
+
+/** 「模板」按钮：打开弹窗并拉一次本单位模板（不存在时后端会自动建空模板） */
+function openTemplate() {
+  tplDialog.value = true
+  cancelTplForm()
+  loadTemplate()
+}
+
+async function loadTemplate() {
+  tplLoading.value = true
+  tplError.value = ''
+  try {
+    const res = await weekPlanApi.templateMine()
+    tplItems.value = (Array.isArray(res?.items) ? res.items : []).map((it) => ({
+      id: it.id,
+      weekday: Number(it.weekday) || 1,
+      period: it.period === '下午' ? '下午' : '上午',
+      content: it.content || '',
+      person: it.person || '',
+      sortNo: it.sortNo ?? 0
+    }))
+  } catch (e) {
+    if (is403(e)) forbidden.value = true
+    tplError.value = errText(e)
+    tplItems.value = []
+  } finally {
+    tplLoading.value = false
+  }
+}
+
+/** 某一格（星期 × 时段）已配的条目，按 sortNo 升序 */
+function tplItemsOf(weekday, period) {
+  return tplItems.value
+    .filter((it) => it.weekday === weekday && it.period === period)
+    .sort((a, b) => (a.sortNo || 0) - (b.sortNo || 0))
+}
+
+function isTplEditing(weekday, period) {
+  const f = tplForm.value
+  return !!f && f.weekday === weekday && f.period === period
+}
+
+function startAddTplItem(weekday, period) {
+  tplForm.value = { weekday, period, id: null, content: '', person: '' }
+}
+
+function editTplItem(it) {
+  tplForm.value = { weekday: it.weekday, period: it.period, id: it.id, content: it.content, person: it.person }
+}
+
+function cancelTplForm() {
+  tplForm.value = null
+}
+
+/** 增 / 改都走这里：成功后重新拉模板，保证弹窗里显示的就是服务端那一份 */
+async function saveTplForm() {
+  const f = tplForm.value
+  if (!f || tplSaving.value) return
+  const content = String(f.content || '').trim()
+  const person = String(f.person || '').trim()
+  if (!content) {
+    ElMessage.warning('先把「内容」填上')
+    return
+  }
+  const body = { weekday: f.weekday, period: f.period, content, person }
+  tplSaving.value = true
+  try {
+    if (f.id) await weekPlanApi.templateUpdateItem(f.id, body)
+    else await weekPlanApi.templateAddItem(body)
+    const wasEdit = !!f.id
+    tplForm.value = null
+    await loadTemplate()
+    ElMessage.success(wasEdit ? '模板已更新' : '已加入模板')
+  } catch (e) {
+    ElMessage.error(is403(e) ? errText(e) : `模板保存失败：${errText(e)}`)
+  } finally {
+    tplSaving.value = false
+  }
+}
+
+async function removeTplItem(it) {
+  if (!it || !it.id) return
+  try {
+    await weekPlanApi.templateRemoveItem(it.id)
+    if (tplForm.value && tplForm.value.id === it.id) tplForm.value = null
+    await loadTemplate()
+    ElMessage.success('已从模板删除')
+  } catch (e) {
+    ElMessage.error(is403(e) ? errText(e) : `模板删除失败：${errText(e)}`)
+  }
+}
+
+/**
+ * 每周卡片头部的「按模板生成」：POST /api/week-plans/{id}/apply-template
+ * 按 weekday 落到该周对应日期；同日同时段 content 相同的由后端跳过（去重）。
+ */
+async function applyTemplate(w) {
+  if (!w || applyingId.value != null) return
+  applyingId.value = w.id
+  try {
+    const res = await weekPlanApi.applyTemplate(w.id)
+    const inserted = Number(res?.inserted || 0)
+    const skipped = Number(res?.skipped || 0)
+    if (!isOpen(w.id)) openIds.value = [...openIds.value, w.id]
+    await loadDetail(w.id, true)
+    const target = weeks.value.find((x) => x.id === w.id)
+    if (target && typeof target.itemCount === 'number') target.itemCount = detailOf(w.id).items.length
+    ElMessage.success(`已填入 ${inserted} 条（跳过 ${skipped} 条重复）`)
+  } catch (e) {
+    ElMessage.error(is403(e) ? errText(e) : `按模板生成失败：${errText(e)}`)
+  } finally {
+    applyingId.value = null
+  }
+}
+
 onMounted(reload)
 
-// 增补 v2 第 25.1 节：HQ 与 DEPT 都能用。路由守卫（router/index.js）负责把其它角色弹回 /notices；
+// HQ 与 DEPT 都能用。路由守卫（router/index.js）负责把其它角色弹回 /notices；
 // 本页只负责「接口 403 时给中文提示、不白屏」。
 </script>
 
@@ -974,7 +1226,7 @@ onMounted(reload)
   gap: 10px;
 }
 
-/* 增补 v2 第 28.2 节：全选 + 已选计数、下拉箭头、日期范围弹窗 */
+/* 全选 + 已选计数、下拉箭头、日期范围弹窗 */
 .pick-all {
   display: flex;
   align-items: center;
@@ -1129,7 +1381,7 @@ onMounted(reload)
   margin-top: 12px;
 }
 
-/* ——— 增补 v2 第 29.1 节：本周备注（表格下方整行宽，字号跟全站 ≥17px） ——— */
+/* ——— 本周备注（表格下方整行宽，字号跟全站 ≥17px） ——— */
 .week-remark {
   margin-top: 14px;
   padding: 12px 14px 10px;
@@ -1473,6 +1725,146 @@ onMounted(reload)
 .add-in-slot:hover {
   border-color: #1f4e79;
   background: #eef6ff;
+}
+/* ═════════ 周工作模板弹窗（7 行星期 × 2 列上午/下午） ═════════ */
+.tpl-intro {
+  font-size: 17px;
+  color: #5a6b7d;
+  margin-bottom: 12px;
+}
+
+.tpl-empty {
+  font-size: 18px;
+  color: #8b95a1;
+  background: #f7f9fc;
+  border: 1px dashed #c2cfdc;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.tpl-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 3px solid #10395c;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.tpl-table th,
+.tpl-table td {
+  border: 1px solid #b0bfcf;
+  padding: 8px 10px;
+  vertical-align: top;
+  font-size: 17px;
+}
+
+.tpl-table th {
+  background: linear-gradient(#eaf1f8, #dde8f3);
+  color: #0f3457;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 10px 0;
+  text-align: center;
+  border-bottom: 2px solid #10395c;
+}
+
+.th-week,
+.td-week {
+  width: 96px;
+  text-align: center;
+  font-weight: 700;
+  color: #1f4e79;
+  background: #f7f9fc;
+}
+
+.td-week {
+  font-size: 18px;
+  vertical-align: middle;
+}
+
+.th-am {
+  color: #17527f;
+}
+
+.th-pm {
+  color: #96560f;
+}
+
+.td-slot {
+  min-height: 42px;
+}
+
+.td-slot.has-form {
+  background: #f2f8ff;
+}
+
+.tpl-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed #e6e9ef;
+}
+
+.tpl-item:last-child {
+  border-bottom: none;
+}
+
+.ti-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ti-content {
+  font-size: 17px;
+  font-weight: 600;
+  color: #0d1117;
+  word-break: break-all;
+}
+
+.ti-person {
+  font-size: 16px;
+  color: #5a6b7d;
+}
+
+.ti-ops {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tpl-add {
+  font-size: 17px;
+  font-weight: 700;
+  color: #1f4e79;
+}
+
+.tpl-add:hover {
+  color: #0f3457;
+  text-decoration: underline;
+}
+
+.tpl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+
+.tf-content :deep(.el-input__inner),
+.tf-person :deep(.el-input__inner) {
+  font-size: 17px;
+}
+
+.tf-ops {
+  display: flex;
+  gap: 8px;
 }
 
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <!-- 到点提醒没有界面，只做轮询与弹窗（增补 v2 第 25.5 节） -->
+  <!-- 到点提醒没有界面，只做轮询与弹窗 -->
   <span class="reminder-watcher" aria-hidden="true"></span>
 </template>
 

@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
- * 参会任务统计表（增补 v2 §26.3，技术组专属）：8 个接口。
+ * 参会任务统计表：8 个接口。
  *
  * <p>权限与数据隔离都在 {@code AttendService} 里收口（DEPT + 组织名含「技术组」，按 org_id 隔离）。
  */

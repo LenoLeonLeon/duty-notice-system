@@ -98,12 +98,12 @@
             <el-input v-model="form.note" type="textarea" :rows="3" maxlength="2000" show-word-limit placeholder="备注（可空）" />
           </el-form-item>
 
-          <!-- 增补 v2 第 25.7 节：部门/技术组录入的通知只有录入人自己能看到（scope=PRIVATE），
+          <!-- 分队/技术组录入的通知只有录入人自己能看到（scope=PRIVATE），
                接收单位固定为自己单位 —— 这里连「接收范围」这个表单项都不出现，避免误导成可选 -->
           <el-form-item v-if="isPrivateCreator">
             <div class="private-scope">
               <span class="scope-badge">接收单位：{{ auth.orgName || '本单位' }}</span>
-              <span class="hint">部门/技术组录入的通知仅录入人自己可见（不发给其他单位，无需选择）</span>
+              <span class="hint">分队/技术组录入的通知仅录入人自己可见（不发给其他单位，无需选择）</span>
             </div>
           </el-form-item>
           <el-form-item v-else label="接收范围" required>
@@ -136,7 +136,7 @@ import { parseFriendlyDate } from '../utils/parseFriendlyDate.js'
 import { formatDate, formatDateTime, todayLocalDate } from '../utils/time.js'
 import { buildContactNote } from '../utils/aiNote.js'
 
-const CATEGORIES = ['安全生产', '宣传文化', '物资保障', '其他']
+const CATEGORIES = ['军事', '政工', '后勤', '其他']
 // 粘贴后自动触发一次 AI 识别（dev 可关：VITE_AUTO_AI_PARSE_ON_PASTE=false）
 const AUTO_AI_ON_PASTE = String(import.meta.env.VITE_AUTO_AI_PARSE_ON_PASTE ?? 'true') !== 'false'
 
@@ -144,7 +144,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-/** 部门/技术组账号：录入即私有（scope=PRIVATE，仅创建者可见），接收范围不选人 */
+/** 分队/技术组账号：录入即私有（scope=PRIVATE，仅创建者可见），接收范围不选人 */
 const isPrivateCreator = computed(() => auth.isPrivateScopeCreator)
 
 const isEdit = computed(() => !!route.params.id)
@@ -160,8 +160,8 @@ let autoParsed = false
 const form = reactive({
   title: '',
   content: '',
-  category: '安全生产',
-  // 增补 v2 第 24.1 节：通知日期，默认今天；补录前期通知可改成过去的日期
+  category: '军事',
+  // 通知日期，默认今天；补录前期通知可改成过去的日期
   noticeDate: todayLocalDate(),
   note: '',
   nodes: [],
@@ -201,12 +201,12 @@ async function loadOrgs() {
   try {
     const res = await orgApi.list()
     const arr = Array.isArray(res) ? res : res?.items || []
-    // 契约 §1：org 有 id/name/level（2=中心 3=部门）；level 缺失时按“全部”处理，避免误过滤
+    // 契约 ：org 有 id/name/level（2=中心 3=分队）；level 缺失时按“全部”处理，避免误过滤
     const units = arr.filter((o) => o.level === undefined || o.level === null || Number(o.level) === 3)
     orgOptions.value = units.map((o) => ({ id: o.id, name: o.name }))
     if (!isEdit.value) {
-      // 默认勾选「除技术组以外的全部单位」：技术组需操作者手动勾（增补 v2 第 14 节）。
-      // 按名称含「技术组」识别，不硬编码 id —— 组织可增删改名，将来加第四个部门也会被默认勾上。
+      // 默认勾选「除技术组以外的全部单位」：技术组需操作者手动勾。
+      // 按名称含「技术组」识别，不硬编码 id —— 组织可增删改名，将来加第四个分队也会被默认勾上。
       const defaults = units.filter((o) => !String(o.name || '').includes('技术组'))
       // 容错：找不到含「技术组」的单位 → 退回默认全选；任何情况下都不许默认一个都不勾
       form.recipientOrgIds = (defaults.length ? defaults : units).map((o) => o.id)
@@ -223,7 +223,7 @@ async function loadDetail() {
     const d = await noticeApi.detail(route.params.id)
     form.title = d.title || ''
     form.content = d.content || ''
-    form.category = CATEGORIES.includes(d.category) ? d.category : '安全生产'
+    form.category = CATEGORIES.includes(d.category) ? d.category : '军事'
     // 编辑已有通知：回填原「通知日期」；老数据没有该字段时退回今天
     form.noticeDate = formatDate(d.noticeDate, '') || todayLocalDate()
     form.note = d.note || ''
@@ -248,7 +248,7 @@ async function loadDetail() {
   }
 }
 
-/** 粘贴后延迟 450ms 再 AI 解析：必须记住句柄，卸载时清掉（增补 v2 第 32.1 节） */
+/** 粘贴后延迟 450ms 再 AI 解析：必须记住句柄，卸载时清掉 */
 let pasteTimer = null
 
 function onPaste() {
@@ -335,7 +335,7 @@ function applyAiResult(res) {
     if (mapped.length) form.nodes = mapped
   }
 
-  // 增补 v2 第 24.3 节：联系人 / 联系方式自动进备注（空备注直接写，已有内容换行追加，不覆盖）
+  // 联系人 / 联系方式自动进备注（空备注直接写，已有内容换行追加，不覆盖）
   const contactResult = buildContactNote(form.note, res.contact, res.phone)
   if (contactResult.added) form.note = contactResult.note
 
@@ -389,11 +389,11 @@ async function save() {
     title: form.title.trim(),
     content: form.content,
     category: form.category,
-    // 增补 v2 第 24.1 节：随 POST/PUT /api/notices 一起提交
+    // 随 POST/PUT /api/notices 一起提交
     noticeDate: form.noticeDate || todayLocalDate(),
     note: form.note,
     nodes,
-    // 部门/技术组：接收单位固定为自己（后端同样强制），并显式声明 scope=PRIVATE（增补 v2 第 25.7 节）
+    // 分队/技术组：接收单位固定为自己（后端同样强制），并显式声明 scope=PRIVATE
     recipientOrgIds: isPrivateCreator.value
       ? [auth.orgId].filter((x) => x !== null && x !== undefined)
       : form.recipientOrgIds.slice()
@@ -486,7 +486,7 @@ watch(
   margin-top: 10px;
 }
 
-/* 通知日期（增补 v2 第 24.1 节）：控件 + 灰字提示同一行 */
+/* 通知日期：控件 + 灰字提示同一行 */
 .date-row {
   display: flex;
   align-items: center;

@@ -1,16 +1,36 @@
 # Changelog
 
-## [1.0.0] - 2026-12-02
+## v2.0.0 — 2026-12-07
 
-Initial public release (anonymized from an internal deployment).
+大版本更新。在 v1.0.0 基础上补齐「领导批示」「催办」「通知态势」「周计划模板」「近期事项」等模块，
+并重做人员表交互。
 
-### Features
-- Notice lifecycle: create / multi-node deadlines / per-unit status / overdue highlight
-- Three-tier roles: HQ (center-level), DEPT (department-level), GUEST (read-only visitor)
-- Batch completion and soft delete with 3-day recycle bin
-- Duty diary export (Word) for HQ
-- Weekly work plan and attendance stats for the tech group
-- Personnel status reporting and aggregation
-- Item records (5-column free table, HQ only)
-- Optional AI summary via any OpenAI-compatible endpoint
-- JWT (HMAC-SHA256) auth, BCrypt password hashing
+### 新增
+- **批注（替代原「备注/批示」两套）**：按级别分组展示（中心级 / 部门级 / 技术组）；
+  中心级批注全场可见，部门级与技术组仅本单位可见；每个账号一条，再写即覆盖自己那条。
+  非空写入会打回接收方的签收状态（内容变了要重新确认）。
+- **领导批示**：`GUEST` 角色在通知列表每行有「批示」入口，弹窗左只读详情、右批注区。
+- **催办**：`GUEST` 可在列表对通知催办，可重复、每次单独留痕，**不改变签收状态**；
+  详情页只读展示催办记录（含中心级/部门级可见性规则）。
+- **通知态势**：`GUEST` 专属看板，纯 SVG 环形图与堆叠条呈现完成率、按单位完成度、逾期统计。
+- **周工作安排模板**：单位共用一套「星期 × 上下午」模板，一键「按模板生成」套用到某一周，
+  同日同时段内容相同自动跳过（重复点击不会产生重复行）。
+- **近期事项**（应对抽查）：按单位隔离的重点事项台账，含应对要点与落实情况三态（未落实/落实中/已落实），
+  手动归档；`ADMIN` 不使用，`GUEST` 只读。
+- **人员表增强**：姓名列冻结在最前（横向滚动时始终可见）；左右翻列箭头**跟随屏幕悬浮**；
+  列显隐 / 拖拽排序 / 导出 / 导入更新。
+- **备份改版**：每小时滚动快照 + 日/月两级归档 + 按月留存删除 + 手动备份；夜间 01:00–07:00 自动静默。
+
+### 变更
+- 角色值统一为 `ADMIN` / `HQ` / `DEPT` / `GUEST`。
+- 通知列表操作列按角色显示 `详情 / 批示 / 催办`（`GUEST` 专属后两个）。
+- 「会议统计」下线，技术组仅保留「参会任务统计表」。
+
+### 修复
+- 缺失参数、方法不支持等异常统一返回 400/405，不再抛 500。
+
+---
+
+## v1.0.0
+
+首个公开版本：通知发布与签收、事项记录、公差勤务、人员与在位状态、周工作安排、回收站、导出。

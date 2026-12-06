@@ -13,7 +13,7 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 
     List<Notice> findByIdIn(Iterable<Long> ids);
 
-    /** 回收站列表（增补 v2 §18.3）：按放入回收站时间倒序。 */
+    /** 回收站列表：按放入回收站时间倒序。 */
     @Query("select n from Notice n where n.deleted = true order by n.deletedAt desc, n.id desc")
     List<Notice> findRecycled();
 
@@ -21,7 +21,7 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
     @Query("select n from Notice n where n.deleted = true and n.deletedAt is not null and n.deletedAt < :cutoff")
     List<Notice> findRecycledBefore(@Param("cutoff") LocalDateTime cutoff);
 
-    // ==================== 值班日记导出（增补 v2 §22.3） ====================
+    // ==================== 值班日记导出 ====================
     // 三个章节的口径都在这里落地，deleted 一律排除（含历史 NULL 值）。
 
     /** 一、已完成工作：整条完成 + 完成时间落在区间内。 */
@@ -32,7 +32,7 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
     List<Notice> findCompletedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /**
-     * 二、待完成工作：<b>通知日期 = 基准日</b> 且未完成（增补 v2 §24.1，覆盖 §22.3 的 created_at 口径）。
+     * 二、待完成工作：<b>通知日期 = 基准日</b> 且未完成。
      */
     @Query("select n from Notice n where (n.complete = false or n.complete is null) "
             + "and n.noticeDate = :day "
@@ -41,7 +41,7 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
     List<Notice> findUnfinishedByNoticeDate(@Param("day") LocalDate day);
 
     /**
-     * 三、长期工作：<b>通知日期早于基准日</b> 且未完成（增补 v2 §24.1，覆盖 §22.3 的 created_at 口径）。
+     * 三、长期工作：<b>通知日期早于基准日</b> 且未完成。
      */
     @Query("select n from Notice n where (n.complete = false or n.complete is null) "
             + "and n.noticeDate < :day "
@@ -49,7 +49,7 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
             + "order by n.createdAt desc, n.id desc")
     List<Notice> findUnfinishedBeforeNoticeDate(@Param("day") LocalDate day);
 
-    // ==================== 值班日记统计（增补 v2 §28.4） ====================
+    // ==================== 值班日记统计 ====================
     // 口径与列表完全一致：排除软删除、PRIVATE 仅创建者可见、DEPT 只看接收单位含本单位的行；
     // orgId 传 0 表示不按接收单位过滤（中心/管理员视角）。
 
@@ -84,7 +84,7 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
                                             @Param("viewerId") Long viewerId,
                                             @Param("orgId") Long orgId);
 
-    // ==================== 完结率口径（增补 v2 §29.3） ====================
+    // ==================== 完结率口径 ====================
     // 截至基准日（含当日）的累计数，口径与上面的统计完全一致：排除软删除、PRIVATE 仅创建者可见、
     // DEPT 只看接收单位含本单位的行（orgId=0 表示不按接收单位过滤）。
 

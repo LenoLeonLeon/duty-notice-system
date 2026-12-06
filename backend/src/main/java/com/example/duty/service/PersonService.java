@@ -56,14 +56,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 人员信息（名册）——增补 v2 §37.2 / §37.4。
+ * 人员信息（名册）——/ 。
  *
  * <p>权限：读 —— ADMIN / HQ / DEPT / GUEST 都可（访客只读由拦截器统一收口）；
- * 写 —— 人员增删改与导入：ADMIN / HQ / DEPT（增补 v2 §47.1，DEPT 只能动本单位）；
+ * 写 —— 人员增删改与导入：ADMIN / HQ / DEPT；
  * 列定义（自定义列增删改）：**仅 ADMIN / HQ**（列定义全局共享，无单位归属，见 {@link PersonColumn}）；
  * 访客一律被闸门拦。
  *
- * <p>数据范围：中心/管理员看全部单位；部门/技术组（及部门级访客）只看本单位。
+ * <p>数据范围：中心/管理员看全部单位；分队/技术组（及部门级访客）只看本单位。
  *
  * <p>列定义：固定列 = 契约 37.2 的 15 个字段 + 渲染用「序号」，由 {@link #FIXED_COLUMNS} 常量定义
  * （不可增删、不可改名）；自定义列存 {@code person_column}，值存 {@code person_extra}。
@@ -104,9 +104,9 @@ public class PersonService {
             new FixedColumn("nativePlace", "籍贯"),
             new FixedColumn("nation", "民族"),
             new FixedColumn("birthMonth", "出生年月"),
-            new FixedColumn("partyJoin", "参加工作时间"),
+            new FixedColumn("partyJoin", "入党(团)时间"),
             new FixedColumn("education", "文化程度"),
-            new FixedColumn("rankGrade", "职级"),
+            new FixedColumn("rankGrade", "军衔等级"),
             new FixedColumn("dutyLevel", "职务层级"),
             new FixedColumn("treatment", "待遇级别及时间"),
             new FixedColumn("school", "毕业院校"),
@@ -119,7 +119,7 @@ public class PersonService {
     /** 单位列：仅在跨单位导出时出现（否则同一份导出无法在别的单位导入） */
     private static final String ORG_LABEL = "单位";
 
-    /** 导出的特殊列 key（§47.3：与 {@code GET /api/persons/columns} 的 key 口径一致，额外支持 org/status） */
+    /** 导出的特殊列 key（：与 {@code GET /api/persons/columns} 的 key 口径一致，额外支持 org/status） */
     private static final String SEQ_KEY = "seq";
     private static final String ORG_KEY = "org";
     private static final String STATUS_KEY = "status";
@@ -128,7 +128,7 @@ public class PersonService {
     private static final Set<String> ID_CARD_HEADERS =
             Set.of("证件号", "证件号码", "身份证号", "身份证号码");
 
-    /** 导入时兼容的「人员类别」表头写法（§42.4） */
+    /** 导入时兼容的「人员类别」表头写法*/
     private static final List<String> PERSON_TYPE_HEADERS =
             List.of("人员类别", "人员类型", "personType");
 
@@ -298,7 +298,7 @@ public class PersonService {
     // ==================== 人员 ====================
 
     /**
-     * 列表：按组织 + 关键字（姓名/证件号/部职别）+ 人员类别（§42.3）筛选，分页。
+     * 列表：按组织 + 关键字（姓名/证件号/部职别）+ 人员类别筛选，分页。
      * 返回 {@code {items, total, page, size}}；每条带 {@code extras}（自定义列值）。
      */
     @Transactional(readOnly = true)
@@ -346,7 +346,7 @@ public class PersonService {
         return out;
     }
 
-    /** 新增人员（中心/管理员）。{@code id_card} 单位内唯一。未传 personType 时按部职别推断（§42.2）。 */
+    /** 新增人员（中心/管理员）。{@code id_card} 单位内唯一。未传 personType 时按部职别推断。 */
     @Transactional
     public Map<String, Object> create(Map<String, Object> body) {
         AuthContext.CurrentUser u = AuthContext.require();
@@ -382,7 +382,7 @@ public class PersonService {
         return detail(p.getId());
     }
 
-    /** 编辑人员（中心/管理员任意单位；DEPT 只能本单位，§47.1）。 */
+    /** 编辑人员（中心/管理员任意单位；DEPT 只能本单位，）。 */
     @Transactional
     public Map<String, Object> update(Long id, Map<String, Object> body) {
         AuthContext.CurrentUser u = AuthContext.require();
@@ -434,7 +434,7 @@ public class PersonService {
         AuthContext.CurrentUser u = AuthContext.require();
         Person p = personRepo.findByIdAndDeleted(id, Boolean.FALSE)
                 .orElseThrow(() -> new BizException(BizException.NOT_FOUND, "人员不存在：" + id));
-        // §47.1：详情也不得暴露别单位人员
+        // ：详情也不得暴露别单位人员
         Long scope = scopeService.readOrgId(u);
         if (scope != null && !scope.equals(p.getOrgId())) {
             throw new BizException(BizException.FORBIDDEN, "无权查看该人员");
@@ -480,7 +480,7 @@ public class PersonService {
              ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
             Sheet sheet = wb.createSheet("人员信息");
             Styles st = new Styles(wb);
-            // 列计划（§47.3）：传了 columns 就按该顺序只导这些列；不传则沿用默认口径。
+            // 列计划：传了 columns 就按该顺序只导这些列；不传则沿用默认口径。
             List<String> plan = new ArrayList<>();
             List<String> heads = new ArrayList<>();
             if (columns == null || columns.isEmpty()) {
@@ -494,7 +494,7 @@ public class PersonService {
                 for (PersonColumn c : customs) {
                     addCol(plan, heads, c.getColKey(), c.getColLabel());
                 }
-                // §39：末尾追加只读的「当前状态」列（导入时忽略它）
+                // ：末尾追加只读的「当前状态」列（导入时忽略它）
                 addCol(plan, heads, STATUS_KEY, STATUS_LABEL);
             } else {
                 Map<String, String> customLabels = new HashMap<>();
@@ -520,7 +520,7 @@ public class PersonService {
                     } else if (customLabels.containsKey(k)) {
                         addCol(plan, heads, k, customLabels.get(k));
                     }
-                    // 未知 key 静默忽略（§47.3）
+                    // 未知 key 静默忽略
                 }
                 if (plan.isEmpty()) {
                     throw new BizException(BizException.BAD_REQUEST, "columns 里没有可导出的列");
@@ -658,9 +658,9 @@ public class PersonService {
                     }
                     rowOrg = found;
                 }
-                // §47.1：非中心级只能维护本单位 —— 行内「单位」列若指向别单位，**整行跳过并报错**。
+                // ：非中心级只能维护本单位 —— 行内「单位」列若指向别单位，**整行跳过并报错**。
                 // （不能静默改成自己单位：那会把中心导出的文件里别单位的行塞进本单位，还可能撞出重复证件号）
-                if (!u.isHq()) {
+                if (!u.isCamp()) {
                     if (!defaultOrg.equals(rowOrg)) {
                         addError(errors, rowNo, "不是本单位人员（该行单位：" + nvl(orgCell) + "），已跳过");
                         skipped++;
@@ -873,9 +873,9 @@ public class PersonService {
         if (notBlank(v)) {
             p.setBirthMonth(trimTo(v, MAX_SMALL));
         }
-        v = byLabel.get("参加工作时间");
+        v = byLabel.get("入党(团)时间");
         if (!notBlank(v)) {
-            v = byLabel.get("参加工作时间");
+            v = byLabel.get("入党（团）时间");
         }
         if (notBlank(v)) {
             p.setPartyJoin(trimTo(v, MAX_SMALL));
@@ -884,7 +884,7 @@ public class PersonService {
         if (notBlank(v)) {
             p.setEducation(trimTo(v, MAX_SMALL));
         }
-        v = byLabel.get("职级");
+        v = byLabel.get("军衔等级");
         if (notBlank(v)) {
             p.setRankGrade(trimTo(v, MAX_MID));
         }
@@ -908,7 +908,7 @@ public class PersonService {
     }
 
     /**
-     * 导入的人员类别（§42.4）：
+     * 导入的人员类别：
      * <ul>
      *   <li>文件里有「人员类别」列且单元格非空 → 按值（中文/代码都认）</li>
      *   <li>有该列但单元格空白 → **不覆盖**既有值（与其它列一致）</li>
@@ -967,18 +967,18 @@ public class PersonService {
 
     // ==================== 内部工具 ====================
 
-    /** DEPT 越权统一文案（增补 v2 §47.1）。 */
-    private static final String UNIT_CROSS_ORG = "只能维护本单位人员";
+    /** DEPT 越权统一文案。 */
+    private static final String DEPT_CROSS_ORG = "只能维护本单位人员";
 
     /**
-     * 人员写操作权限（增补 v2 §47.1）：ADMIN / HQ / DEPT 可写，访客 403。
+     * 人员写操作权限：ADMIN / HQ / DEPT 可写，访客 403。
      * DEPT 的单位收口在 {@link #targetOrg} 与 {@link #assertCanTouch} 里做。
      */
     private void assertPersonWrite(AuthContext.CurrentUser u) {
         if (u.isVisitor()) {
             throw new BizException(BizException.FORBIDDEN, AuthContext.GUEST_READONLY);
         }
-        if (!u.isHq() && !u.isUnit()) {
+        if (!u.isCamp() && !u.isUnit()) {
             throw new BizException(BizException.FORBIDDEN, "无权维护人员信息");
         }
     }
@@ -988,22 +988,22 @@ public class PersonService {
         if (u.isVisitor()) {
             throw new BizException(BizException.FORBIDDEN, AuthContext.GUEST_READONLY);
         }
-        if (!u.isHq()) {
-            throw new BizException(BizException.FORBIDDEN, "仅中心/管理员可维护列定义，部门/技术组只读");
+        if (!u.isCamp()) {
+            throw new BizException(BizException.FORBIDDEN, "仅中心/管理员可维护列定义，分队/技术组只读");
         }
     }
 
-    /** DEPT 只能改/删本单位人员（增补 v2 §47.1）；中心/管理员不限。 */
+    /** DEPT 只能改/删本单位人员；中心/管理员不限。 */
     private void assertCanTouch(AuthContext.CurrentUser u, Person p) {
-        if (u.isHq()) {
+        if (u.isCamp()) {
             return;
         }
         if (!java.util.Objects.equals(u.orgId(), p.getOrgId())) {
-            throw new BizException(BizException.FORBIDDEN, UNIT_CROSS_ORG);
+            throw new BizException(BizException.FORBIDDEN, DEPT_CROSS_ORG);
         }
     }
 
-    /** 读范围：中心级可视全部（可选按 orgId 收窄）；部门/技术组只能看本单位（入参被忽略）。 */
+    /** 读范围：中心级可视全部（可选按 orgId 收窄）；分队/技术组只能看本单位（入参被忽略）。 */
     private Long resolveReadOrg(AuthContext.CurrentUser u, Long requestedOrgId) {
         Long scope = scopeService.readOrgId(u);
         if (scope == null) {
@@ -1014,14 +1014,14 @@ public class PersonService {
 
     /**
      * 写目标单位：中心级可指定任意已存在的单位；DEPT 一律收口到本单位 ——
-     * 不传 orgId 时默认本单位；显式传了别单位则 403（增补 v2 §47.1）。
+     * 不传 orgId 时默认本单位；显式传了别单位则 403。
      */
     private Long targetOrg(AuthContext.CurrentUser u, Long requestedOrgId) {
         Long orgId = requestedOrgId;
-        if (!u.isHq()) {
+        if (!u.isCamp()) {
             Long own = u.orgId();
             if (orgId != null && !orgId.equals(own)) {
-                throw new BizException(BizException.FORBIDDEN, UNIT_CROSS_ORG);
+                throw new BizException(BizException.FORBIDDEN, DEPT_CROSS_ORG);
             }
             orgId = own;
         }
@@ -1059,7 +1059,7 @@ public class PersonService {
         if (v != null) {
             p.setPosition(v);
         }
-        // §42：手工传了值就以传入值为准（不覆盖成推断值）；传空 = 显式改成未分类
+        // ：手工传了值就以传入值为准（不覆盖成推断值）；传空 = 显式改成未分类
         if (hasPersonTypeKey(body)) {
             p.setPersonType(PersonTypes.parse(Json.str(body, "personType", "person_type", "人员类别")));
         }
@@ -1083,7 +1083,7 @@ public class PersonService {
         if (v != null) {
             p.setBirthMonth(v);
         }
-        v = trim(Json.str(body, "partyJoin", "party_join", "参加工作时间"), MAX_SMALL);
+        v = trim(Json.str(body, "partyJoin", "party_join", "入党时间"), MAX_SMALL);
         if (v != null) {
             p.setPartyJoin(v);
         }
@@ -1091,7 +1091,7 @@ public class PersonService {
         if (v != null) {
             p.setEducation(v);
         }
-        v = trim(Json.str(body, "rankGrade", "rank_grade", "职级"), MAX_MID);
+        v = trim(Json.str(body, "rankGrade", "rank_grade", "军衔等级"), MAX_MID);
         if (v != null) {
             p.setRankGrade(v);
         }
@@ -1178,8 +1178,8 @@ public class PersonService {
     }
 
     /**
-     * §39：批量取每个人员的最新一条在位状态（按 fill_time 倒序取首条）；§41.2 未审核记录按可见性过滤。
-     * §44.4：只取 {@code backed=0}（未归队）的最新一条——已归队确认的记录不再作为「当前状态」，
+     * ：批量取每个人员的最新一条在位状态（按 fill_time 倒序取首条）；未审核记录按可见性过滤。
+     * ：只取 {@code backed=0}（未归队）的最新一条——已归队确认的记录不再作为「当前状态」，
      * 该人因此回到「在位、无在外记录」（前端显示 —）。
      */
     private Map<Long, PersonStatus> latestStatusByPerson(List<Long> personIds) {
@@ -1197,7 +1197,7 @@ public class PersonService {
         return out;
     }
 
-    /** §39：把在位状态压成前端要用的结构；无记录返回 null。 */
+    /** ：把在位状态压成前端要用的结构；无记录返回 null。 */
     private Map<String, Object> statusView(PersonStatus st) {
         if (st == null) {
             return null;
@@ -1270,14 +1270,14 @@ public class PersonService {
         m.put("remark", p.getRemark());
         m.put("sortNo", p.getSortNo());
         m.put("extras", extraMap(extras));
-        // §39：人员列表同步显示该人最新一条在位状态（只读，改动仍走人员在位状态模块）
+        // ：人员列表同步显示该人最新一条在位状态（只读，改动仍走人员在位状态模块）
         m.put("status", statusView(status));
         m.put("createdAt", DateParser.format(p.getCreatedAt()));
         m.put("updatedAt", DateParser.format(p.getUpdatedAt()));
         return m;
     }
 
-    /** 导出列名 → 固定列 key 反查（§47.3 的 columns 参数用 key，表头用 label）。 */
+    /** 导出列名 → 固定列 key 反查（的 columns 参数用 key，表头用 label）。 */
     private static String fixedLabel(String key) {
         for (FixedColumn c : FIXED_COLUMNS) {
             if (c.key().equals(key)) {
@@ -1287,7 +1287,7 @@ public class PersonService {
         return key;
     }
 
-    /** 按 key 索引的固定列取值（§47.3 自定义列顺序导出时按 key 取值）。 */
+    /** 按 key 索引的固定列取值（自定义列顺序导出时按 key 取值）。 */
     private static Map<String, String> fixedValueMap(Person p) {
         List<String> vals = fixedValues(p);
         Map<String, String> m = new LinkedHashMap<>();

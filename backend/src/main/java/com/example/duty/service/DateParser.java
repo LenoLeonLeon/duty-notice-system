@@ -15,15 +15,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 时间解析器（契约第 4 节 + 增补 v2 §24.2）。
+ * 时间解析器（契约第 4 节 + ）。
  * <p>支持：2026.11.20 / 26.11.20 / 2026-11-20 / 11.20 / 11-20 / 11/20 / 11月20日 /
  * 今天 / 明天 / 后天 / 周五 / 本周五 / 下周三 / 本月底 / 月初 / 下个月；可混写说明文字。
  * <p>无年份按基准日的年份；带时刻（HH:mm、HH时、上午9点、下午3点）用之，无时刻取当天 23:59:59。
  *
- * <p><b>基准日期（§24.2）</b>：所有相对表达（今天/明天/后天/本周X/下周X/月底/月初/下个月）
+ * <p><b>基准日期</b>：所有相对表达（今天/明天/后天/本周X/下周X/月底/月初/下个月）
  * 一律以调用方传入的 {@code baseDate} 推算，绝不使用系统当天。基准日 = 该通知的 noticeDate。
  * <ul>
- *   <li>「周五」= 基准日所在那一周的周五（增补 v2 §25.6 覆盖 §24.2 的周末顺延规则：
+ *   <li>「周五」= 基准日所在那一周的周五（覆盖 的周末顺延规则：
  *       周六/周日的基准日仍算同一 ISO 周，要跨周请写「下周五」）</li>
 
  *   <li>纯年份（{@code 2026}、{@code 2026年}）不构成时间节点，不产出候选</li>
@@ -41,7 +41,7 @@ public final class DateParser {
                     + "周五、本周五、下周三、本月底、月初、下个月";
 
     /**
-     * 模糊表述（§24.2）：出现即不产出时间节点，绝不编造日期。
+     * 模糊表述：出现即不产出时间节点，绝不编造日期。
      * 用等长空格遮蔽，保持字符下标不变，便于标签定位仍作用在原文上。
      */
     private static final Pattern P_FUZZY = Pattern.compile(
@@ -72,7 +72,7 @@ public final class DateParser {
     }
 
     /**
-     * 基准日所在周的周一（增补 v2 §25.6，覆盖 §24.2 的周末顺延规则）。
+     * 基准日所在周的周一。
      * <p>「所在周」按 ISO 周计算：周一为一周之始，所以周六/周日的周一仍在同一周内，
      * 这样「周三」在任何基准日都等于**基准日所在周**的周三。需跨周时用「下周三 / 上周三」。
      */
@@ -130,7 +130,7 @@ public final class DateParser {
 
     private static final String[] CN_DIGITS = {"一", "二", "三", "四", "五", "六", "日", "天"};
     private static final String[] WEEK_PREFIX = {"本周", "这周", "下周", "下下周", "上周"};
-    /** 光写星期的前缀（§24.2「周五」「星期三」「礼拜天」） */
+    /** 光写星期的前缀（「周五」「星期三」「礼拜天」） */
     private static final String[] WEEK_DAY_PREFIX = {"周", "星期", "礼拜"};
     /** 带这些前缀的星期表达已由 {@link #WEEK_PREFIX} 覆盖，裸词不再重复产出 */
     private static final String[] WEEK_PREFIX_SHADOW = {"本", "这", "下", "上", "每", "逢"};
@@ -144,7 +144,7 @@ public final class DateParser {
         return parse(text, LocalDate.now());
     }
 
-    /** 以指定基准日期解析（§24.2：基准日 = 通知的 noticeDate，缺省今天）。 */
+    /** 以指定基准日期解析（：基准日 = 通知的 noticeDate，缺省今天）。 */
     public static Parsed parse(String text, LocalDate baseDate) {
         if (text == null || text.isBlank()) {
             throw new DateParseException(-1, "时间为空，请填写如：" + SUPPORTED_HINT);
@@ -198,7 +198,7 @@ public final class DateParser {
 
     /**
      * 从一段正文中抽取全部可识别时间（指定基准日）。
-     * <p>§24.2：相对表达全部按 {@code baseDate} 推算；纯年份与模糊表述不产出候选。
+     * <p>：相对表达全部按 {@code baseDate} 推算；纯年份与模糊表述不产出候选。
      */
     public static List<Parsed> parseAll(String text, LocalDate baseDate) {
         List<Parsed> result = new ArrayList<>();
@@ -332,7 +332,7 @@ public final class DateParser {
     }
 
     private static List<Cand> gather(String rawText, LocalDate today) {
-        // §24.2：模糊表述先遮蔽，绝不为它们编造日期
+        // ：模糊表述先遮蔽，绝不为它们编造日期
         String text = maskFuzzy(rawText);
         List<Cand> out = new ArrayList<>();
 
@@ -373,7 +373,7 @@ public final class DateParser {
         addKeyword(out, text, "月初", monthStart(today));
         addKeyword(out, text, "下个月", monthStart(today));
 
-        // §25.6：「周三」= 基准日所在周的周三；「下周三 / 上周三」= 下一 / 上一周
+        // ：「周三」= 基准日所在周的周三；「下周三 / 上周三」= 下一 / 上一周
         LocalDate monday = weekMonday(today);
         for (String prefix : WEEK_PREFIX) {
             for (int i = 0; i < CN_DIGITS.length; i++) {

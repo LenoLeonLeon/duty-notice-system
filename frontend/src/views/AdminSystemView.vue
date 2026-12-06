@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div class="page-wrap">
-      <!-- 页标题 + Tab 胶囊导航：AI 配置已并入本页（增补 v2 第 17.1 节） -->
+      <!-- 页标题 + Tab 胶囊导航：AI 配置已并入本页 -->
       <el-card shadow="never" class="tabs-card">
         <div class="tabs-head">
           <span class="page-title">系统维护</span>
@@ -13,7 +13,7 @@
         </div>
       </el-card>
 
-      <!-- Tab 3：数据导出（崩溃后手，增补 v2 第 10.1 节） -->
+      <!-- Tab 3：数据导出（崩溃后手，） -->
       <div v-show="activeTab === 'export'" class="tab-body">
       <el-card shadow="never" class="export-card">
         <template #header>
@@ -95,22 +95,75 @@
       </el-card>
       </div>
 
-      <!-- Tab 1：备份与清理（备份列表 / 立即备份 / 年度快照 / 清理旧通知） -->
+      <!-- Tab 1：备份与清理 -->
       <div v-show="activeTab === 'backup'" class="tab-body">
-      <el-card shadow="never" v-loading="loading" class="backup-card">
+      <!-- 1) 状态条：上次备份结果 / 执行频率与静默期 / mysqldump 探测 / 目录占用总计 -->
+      <el-card shadow="never" class="backup-card">
+        <div class="section-title">备份状态</div>
+        <div class="status-bar">
+          <div class="status-item">
+            <div class="status-label">上次备份</div>
+            <div class="status-value">
+              <span class="num">{{ lastBackupTime }}</span>
+              <span :class="lastBackupOk ? 'tag-done' : 'tag-overdue'">{{ lastBackupResult }}</span>
+            </div>
+            <div class="status-sub muted">{{ lastBackupNote }}</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">执行频率</div>
+            <div class="status-value">{{ intervalText }}</div>
+            <div class="status-sub muted">{{ quietText }}</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">mysqldump 探测</div>
+            <div class="status-value">
+              <span :class="dumpProbe.cls">{{ dumpProbe.text }}</span>
+            </div>
+            <div class="status-sub muted">{{ dumpProbe.hint }}</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">备份目录占用</div>
+            <div class="status-value num">{{ sizeText(totalBackupBytes) }}</div>
+            <div class="status-sub muted">共 {{ months.length }} 个月份目录（含日份 / 月档 / 手动）</div>
+          </div>
+        </div>
+      </el-card>
+
+      <!-- 2) 操作区（三个动作各自 loading，互不阻塞）+ 3) 月份表 -->
+      <el-card shadow="never" class="backup-card">
         <template #header>
           <div class="head">
             <span class="page-title">备份与清理</span>
             <div class="head-ops">
-              <el-button @click="loadBackups">刷新</el-button>
-              <el-button type="primary" :loading="running" @click="runRolling">立即备份（滚动）</el-button>
-              <el-button type="success" :loading="yearlyRunning" @click="runYearly">立即存年度快照</el-button>
+              <el-button type="primary" :loading="manualRunning" @click="runManual">手动备份</el-button>
+              <el-button :loading="rollingRunning" @click="runRolling">刷新最新快照</el-button>
+              <el-button type="success" :loading="yearlyRunning" @click="runYearly">年度快照</el-button>
             </div>
           </div>
         </template>
 
-        <div class="section-title">最近备份记录（最多 30 条）</div>
-        <el-table :data="backups" border stripe>
+        <div class="section-title">备份月份（按 yyyy-MM 归档，点行展开该月文件明细）</div>
+
+        <el-alert v-if="backupError" type="warning" show-icon :closable="false" class="backup-alert">
+          <template #title>备份数据加载失败</template>
+          <template #default>
+            <div class="err-line">{{ backupError }}</div>
+            <div class="err-line">
+              请确认后端已实现 <code>/api/backups/months</code>；点右上角任一操作按钮可重试刷新。
+            </div>
+          </template>
+        </el-alert>
+
+        <el-table
+          v-loading="monthsLoading"
+          :data="months"
+          border
+          stripe
+          row-key="period"
+          :expand-row-keys="expandedPeriods"
+          class="month-table"
+          @expand-change="onExpandChange"
+        >
           <template #empty>
             <div class="empty-state">
               <svg class="empty-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -122,37 +175,107 @@
                 />
                 <path d="M14 32c0 3.9 8.1 7 18 7s18-3.1 18-7" stroke="currentColor" stroke-width="2.6" />
               </svg>
-              <div class="empty-text">暂无备份记录</div>
-              <div class="empty-hint">点右上角「立即备份（滚动）」可手工触发一次</div>
+              <div class="empty-text">暂无备份月份</div>
+              <div class="empty-hint">点右上角「手动备份」可立即生成一份；每小时自动备份后也会出现在这里</div>
             </div>
           </template>
-          <el-table-column label="ID" prop="id" width="80" align="center" />
-          <el-table-column label="类型" width="130">
+
+          <!-- 4) 展开：该月文件明细（只显示文件名，不显示长路径） -->
+          <el-table-column type="expand">
             <template #default="{ row }">
-              <span :class="typeOf(row.backupType).cls">{{ typeOf(row.backupType).text }}</span>
+              <div class="month-detail">
+                <div v-if="detailLoading[row.period]" class="muted">明细加载中…</div>
+                <el-table v-else :data="detailOf(row.period)" size="small" border>
+                  <template #empty>
+                    <div class="empty-state">
+                      <div class="empty-text">该月没有备份记录</div>
+                      <div class="empty-hint">目录里可能只剩未记账的历史文件</div>
+                    </div>
+                  </template>
+                  <el-table-column label="文件名" min-width="260">
+                    <template #default="{ row: file }">
+                      <span class="mono">{{ fileName(file.filePath) }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="类型" width="130">
+                    <template #default="{ row: file }">
+                      <span :class="typeOf(file.backupType).cls">{{ typeOf(file.backupType).text }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="大小" width="120" align="right">
+                    <template #default="{ row: file }">
+                      <span class="num">{{ sizeText(file.sizeBytes) }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="结果" width="110">
+                    <template #default="{ row: file }">
+                      <span :class="file.status === 'OK' ? 'tag-done' : 'tag-overdue'">{{ file.status || '—' }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="时间" width="190">
+                    <template #default="{ row: file }">
+                      <span class="num">{{ formatDateTime(file.finishedAt || file.startedAt) }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="说明" min-width="180">
+                    <template #default="{ row: file }">
+                      <span class="muted">{{ file.message || '—' }}</span>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <div class="detail-foot">
+                  <el-button size="small" @click="loadMonthDetail(row.period, true)">刷新该月明细</el-button>
+                </div>
+              </div>
             </template>
           </el-table-column>
-          <el-table-column label="文件" min-width="240">
-            <template #default="{ row }"><span class="mono">{{ row.filePath || '—' }}</span></template>
+
+          <el-table-column label="月份" min-width="130">
+            <template #default="{ row }"><span class="mono">{{ row.period }}</span></template>
           </el-table-column>
-          <el-table-column label="大小" width="120" align="right">
-            <template #default="{ row }"><span class="num">{{ sizeText(row.sizeBytes) }}</span></template>
+          <el-table-column label="日份" width="90" align="right">
+            <template #default="{ row }"><span class="num">{{ row.dailyCount ?? 0 }}</span></template>
           </el-table-column>
-          <el-table-column label="开始时间" width="170">
-            <template #default="{ row }"><span class="num">{{ formatDateTime(row.startedAt) }}</span></template>
-          </el-table-column>
-          <el-table-column label="结束时间" width="170">
-            <template #default="{ row }"><span class="num">{{ formatDateTime(row.finishedAt) }}</span></template>
-          </el-table-column>
-          <el-table-column label="结果" width="110">
+          <el-table-column label="月档" width="90" align="center">
             <template #default="{ row }">
-              <span :class="row.status === 'OK' ? 'tag-done' : 'tag-overdue'">{{ row.status }}</span>
+              <span :class="row.hasMonthly ? 'tag-done' : 'tag-run'">{{ row.hasMonthly ? '有' : '无' }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="说明" min-width="180">
-            <template #default="{ row }"><span class="muted">{{ row.message || '—' }}</span></template>
+          <el-table-column label="手动" width="90" align="right">
+            <template #default="{ row }"><span class="num">{{ row.manualCount ?? 0 }}</span></template>
+          </el-table-column>
+          <el-table-column label="占用" width="120" align="right">
+            <template #default="{ row }"><span class="num">{{ sizeText(row.totalBytes) }}</span></template>
+          </el-table-column>
+          <el-table-column label="留存" width="110" align="center">
+            <template #default="{ row }">
+              <el-switch
+                :model-value="isRetained(row)"
+                :loading="!!retainPending[row.period]"
+                @change="(v) => toggleRetain(row, v)"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column label="最后备份" width="190">
+            <template #default="{ row }"><span class="num">{{ formatDateTime(row.lastBackupAt) }}</span></template>
+          </el-table-column>
+          <el-table-column label="操作" width="200" align="center">
+            <template #default="{ row }">
+              <el-tooltip :disabled="!isRetained(row)" content="该月已设为留存，请先取消留存" placement="top">
+                <span class="del-wrap">
+                  <el-button link type="danger" :disabled="isRetained(row)" @click="openDelete(row)">删除</el-button>
+                </span>
+              </el-tooltip>
+              <span v-if="isRetained(row)" class="muted del-hint">先取消留存</span>
+            </template>
           </el-table-column>
         </el-table>
+
+        <div class="safety-hint">
+          归档口径：<span class="mono">backups/rolling.sql.gz</span> 每小时覆盖（最新一份）；
+          日份 <span class="mono">daily-&lt;日期&gt;.sql.gz</span> 与月档 <span class="mono">monthly-&lt;月份&gt;.sql.gz</span> 每月各一份；
+          手动 <span class="mono">manual-&lt;时间戳&gt;.sql.gz</span> 永久留存。删除按整月执行，不动最新快照。
+        </div>
       </el-card>
 
       <el-card shadow="never" class="purge-card">
@@ -191,6 +314,28 @@
           <el-button type="danger" :loading="purging" @click="doPurge">确认删除</el-button>
         </template>
       </el-dialog>
+
+      <!-- 二次确认：删除某个整月备份（写明将删文件数） -->
+      <el-dialog v-model="deleteVisible" title="二次确认：删除该月备份" width="620px">
+        <el-alert type="error" :closable="false" show-icon title="此操作不可恢复" />
+        <div class="confirm-body">
+          <p>
+            将删除月份 <span class="mono">{{ deleteTarget && deleteTarget.period }}</span> 目录下的
+            <b>{{ deleteFileCount }}</b> 个文件：
+          </p>
+          <ul>
+            <li>日份 <b>{{ (deleteTarget && deleteTarget.dailyCount) || 0 }}</b> 份</li>
+            <li>月档 <b>{{ deleteTarget && deleteTarget.hasMonthly ? 1 : 0 }}</b> 份</li>
+            <li>手动备份 <b>{{ (deleteTarget && deleteTarget.manualCount) || 0 }}</b> 份</li>
+          </ul>
+          <p>同时删除这些文件对应的备份记录；<span class="mono">backups/rolling.sql.gz</span>（最新快照）不受影响。</p>
+          <p class="danger-text">确认删除这一整个月？</p>
+        </div>
+        <template #footer>
+          <el-button @click="deleteVisible = false">取消</el-button>
+          <el-button type="danger" :loading="deleting" @click="doDelete">确认删除</el-button>
+        </template>
+      </el-dialog>
     </div>
   </AppLayout>
 </template>
@@ -204,10 +349,26 @@ import AiConfigPanel from '../components/AiConfigPanel.vue'
 import { backupApi, exportApi, noticeApi } from '../api/index.js'
 import { formatDateTime } from '../utils/time.js'
 
+// ——— 备份：最近记录 / 月份汇总 / 明细 / 留存 / 删除 ———
 const backups = ref([])
-const loading = ref(false)
-const running = ref(false)
+/** GET /api/backups/status 的返回值；未取到时为 null，状态条降级显示「未知」 */
+const backupStatus = ref(null)
+const months = ref([])
+const monthsLoading = ref(false)
+/** 备份数据统一错误提示（月份表上方 el-alert） */
+const backupError = ref('')
+const manualRunning = ref(false)
+const rollingRunning = ref(false)
 const yearlyRunning = ref(false)
+/** period → 该月明细（GET /backups?period=） */
+const monthDetails = ref({})
+const detailLoading = ref({})
+const expandedPeriods = ref([])
+/** period → 留存切换中（各自独立，互不阻塞） */
+const retainPending = ref({})
+const deleteVisible = ref(false)
+const deleteTarget = ref(null)
+const deleting = ref(false)
 const purging = ref(false)
 
 const beforeDate = ref('')
@@ -485,28 +646,232 @@ async function downloadAll() {
   }
 }
 
+/** 长路径 → 只留文件名（：明细只显示文件名，不显示长路径） */
+function fileName(path) {
+  const s = String(path || '')
+  const i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'))
+  return i >= 0 ? s.slice(i + 1) : s || '—'
+}
+
+/** 留存开关：后端用 0/1（缺记录视为 0），这里兼容布尔写法 */
+function isRetained(row) {
+  return row?.retain === 1 || row?.retain === true
+}
+
+/** 上次备份：后端按时间倒序，再兜一层排序，避免依赖返回顺序 */
+const lastBackup = computed(() => {
+  const list = backups.value
+    .slice()
+    .sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')))
+  return list[0] || null
+})
+
+const lastBackupTime = computed(() =>
+  lastBackup.value ? formatDateTime(lastBackup.value.finishedAt || lastBackup.value.startedAt) : '暂无记录'
+)
+
+const lastBackupOk = computed(() => lastBackup.value?.status === 'OK')
+
+const lastBackupResult = computed(() => {
+  const r = lastBackup.value
+  if (!r) return '未备份'
+  return r.status === 'OK' ? '成功' : r.status || '失败'
+})
+
+const lastBackupNote = computed(() => {
+  const r = lastBackup.value
+  if (!r) return '还没有备份记录，点「刷新最新快照」可立即生成一份'
+  return `${typeOf(r.backupType).text} · ${r.message || '无附加说明'}`
+})
+
+/**
+ * 状态条的「mysqldump 探测 / 执行频率 / 夜间静默」三项一律读
+ * GET /api/backups/status，不再写死间隔与静默时段，也不从备份记录反推。
+ * 接口失败时 backupStatus 为 null，三项一律降级为「未知」，不牵连其它区块。
+ */
+const dumpProbe = computed(() => {
+  const s = backupStatus.value
+  if (!s) return { text: '未知', cls: 'tag-run', hint: '' }
+  const message = s.detectMessage || ''
+  if (s.mysqldumpAvailable === true) return { text: '可用', cls: 'tag-done', hint: message }
+  if (s.mysqldumpAvailable === false) return { text: '未找到', cls: 'tag-overdue', hint: message }
+  return { text: '未知', cls: 'tag-run', hint: message }
+})
+
+/** 单位换算常量（1 小时 = 60 分钟 × 60 秒），与后端下发的 intervalSeconds 无关 */
+const SECONDS_PER_HOUR = 60 * 60
+const SECONDS_PER_MINUTE = 60
+
+/** intervalSeconds → 人类可读（整小时按小时；否则整分钟按分钟；其余按秒） */
+const intervalText = computed(() => {
+  const s = backupStatus.value
+  const seconds = Number(s && s.intervalSeconds)
+  if (!s || !Number.isFinite(seconds) || seconds <= 0) return '未知'
+  if (seconds % SECONDS_PER_HOUR === 0) {
+    const hours = seconds / SECONDS_PER_HOUR
+    return `${hours === 1 ? '每小时' : `每 ${hours} 小时`}一次（${seconds} 秒）`
+  }
+  if (seconds % SECONDS_PER_MINUTE === 0) return `每 ${seconds / SECONDS_PER_MINUTE} 分钟一次（${seconds} 秒）`
+  return `每 ${seconds} 秒一次`
+})
+
+/** quietStartHour / quietEndHour → 静默文案；inQuietPeriod 为 true 时追加「当前静默中」 */
+const quietText = computed(() => {
+  const s = backupStatus.value
+  const start = Number(s && s.quietStartHour)
+  const end = Number(s && s.quietEndHour)
+  if (!s || !Number.isFinite(start) || !Number.isFinite(end)) return '未知'
+  const hh = (h) => `${String(h).padStart(2, '0')}:00`
+  const base = `夜间 ${hh(start)}–${hh(end)} 静默跳过，${hh(end)} 起自动恢复（不含 ${hh(end)}）`
+  return s.inQuietPeriod === true ? `${base}（当前静默中）` : base
+})
+
+const totalBackupBytes = computed(() => months.value.reduce((sum, m) => sum + (Number(m.totalBytes) || 0), 0))
+
+/** 删除确认里写明的文件数：日份 + 月档 + 手动 */
+const deleteFileCount = computed(() => {
+  const r = deleteTarget.value
+  if (!r) return 0
+  return (Number(r.dailyCount) || 0) + (r.hasMonthly ? 1 : 0) + (Number(r.manualCount) || 0)
+})
+
+function detailOf(period) {
+  return monthDetails.value[period] || []
+}
+
+async function loadMonths() {
+  monthsLoading.value = true
+  try {
+    const res = await backupApi.months()
+    months.value = Array.isArray(res) ? res : res?.items || []
+    backupError.value = ''
+  } catch (e) {
+    months.value = []
+    backupError.value = e?.message || '加载备份月份失败'
+  } finally {
+    monthsLoading.value = false
+  }
+}
+
+/** 最近记录：状态条取值用；失败不抛，交给月份表上方的统一错误提示 */
 async function loadBackups() {
-  loading.value = true
   try {
     const res = await backupApi.list()
     backups.value = Array.isArray(res) ? res : res?.items || []
   } catch (e) {
-    ElMessage.error(e?.message || '加载备份记录失败')
+    backups.value = []
+    if (!backupError.value) backupError.value = e?.message || '加载备份记录失败'
+  }
+}
+
+/** 状态条配置：只读接口，失败一律降级（backupStatus=null → 「未知」），不占用备份区统一错误提示 */
+async function loadBackupStatus() {
+  try {
+    const res = await backupApi.status()
+    backupStatus.value = res && typeof res === 'object' ? res : null
+  } catch (e) {
+    backupStatus.value = null
+  }
+}
+
+async function loadMonthDetail(period, force = false) {
+  if (!period) return
+  if (!force && monthDetails.value[period]) return
+  detailLoading.value = { ...detailLoading.value, [period]: true }
+  try {
+    const res = await backupApi.list({ period })
+    monthDetails.value = { ...monthDetails.value, [period]: Array.isArray(res) ? res : res?.items || [] }
+  } catch (e) {
+    monthDetails.value = { ...monthDetails.value, [period]: [] }
+    ElMessage.error(`加载 ${period} 明细失败：${e?.message || '未知错误'}`)
   } finally {
-    loading.value = false
+    detailLoading.value = { ...detailLoading.value, [period]: false }
+  }
+}
+
+function onExpandChange(row, expandedRows) {
+  const periods = (expandedRows || []).map((r) => r.period)
+  expandedPeriods.value = periods
+  if (periods.includes(row.period)) loadMonthDetail(row.period)
+}
+
+/** 刷新汇总 + 状态条，并刷新当前已展开月份的明细 */
+async function refreshBackups() {
+  await Promise.all([loadMonths(), loadBackups()])
+  const opened = expandedPeriods.value.filter((p) => months.value.some((m) => m.period === p))
+  await Promise.all(opened.map((p) => loadMonthDetail(p, true)))
+}
+
+async function toggleRetain(row, value) {
+  if (retainPending.value[row.period]) return
+  retainPending.value = { ...retainPending.value, [row.period]: true }
+  try {
+    await backupApi.setRetain(row.period, value)
+    row.retain = value ? 1 : 0
+    ElMessage.success(value ? `${row.period} 已设为留存（不可删除）` : `${row.period} 已取消留存`)
+    await refreshBackups()
+  } catch (e) {
+    // 不改 row.retain：开关的 :model-value 由数据推导，会自己弹回原状态
+    ElMessage.error(e?.message || '设置留存失败')
+  } finally {
+    retainPending.value = { ...retainPending.value, [row.period]: false }
+  }
+}
+
+function openDelete(row) {
+  if (isRetained(row)) {
+    ElMessage.warning('该月已设为留存，请先取消留存')
+    return
+  }
+  deleteTarget.value = row
+  deleteVisible.value = true
+}
+
+async function doDelete() {
+  const row = deleteTarget.value
+  if (!row) return
+  deleting.value = true
+  try {
+    const res = await backupApi.removeMonth(row.period)
+    const n = res && (res.deleted ?? res.files ?? res.count)
+    deleteVisible.value = false
+    ElMessage.success(n === undefined ? `${row.period} 已删除` : `${row.period} 已删除（${n} 个文件）`)
+    const nextDetails = { ...monthDetails.value }
+    delete nextDetails[row.period]
+    monthDetails.value = nextDetails
+    expandedPeriods.value = expandedPeriods.value.filter((p) => p !== row.period)
+    deleteTarget.value = null
+    await refreshBackups()
+  } catch (e) {
+    ElMessage.error(e?.message || '删除该月备份失败')
+  } finally {
+    deleting.value = false
+  }
+}
+
+async function runManual() {
+  manualRunning.value = true
+  try {
+    await backupApi.manual()
+    ElMessage.success('手动备份已完成（manual-*.sql.gz）')
+    await refreshBackups()
+  } catch (e) {
+    ElMessage.error(e?.message || '手动备份失败')
+  } finally {
+    manualRunning.value = false
   }
 }
 
 async function runRolling() {
-  running.value = true
+  rollingRunning.value = true
   try {
     await backupApi.run()
-    ElMessage.success('已触发滚动备份')
-    await loadBackups()
+    ElMessage.success('已刷新最新快照')
+    await refreshBackups()
   } catch (e) {
-    ElMessage.error(e?.message || '备份失败')
+    ElMessage.error(e?.message || '刷新最新快照失败')
   } finally {
-    running.value = false
+    rollingRunning.value = false
   }
 }
 
@@ -515,7 +880,7 @@ async function runYearly() {
   try {
     await backupApi.yearly()
     ElMessage.success('已触发年度快照')
-    await loadBackups()
+    await refreshBackups()
   } catch (e) {
     ElMessage.error(e?.message || '年度快照失败')
   } finally {
@@ -538,7 +903,7 @@ async function doPurge() {
     purgeVisible.value = false
     const deleted = res && (res.deleted ?? res.count ?? res.deletedCount)
     ElMessage.success(deleted === undefined ? '清理已执行' : `清理完成，删除 ${deleted} 条`)
-    await loadBackups()
+    await refreshBackups()
   } catch (e) {
     ElMessage.error(e?.message || '清理失败（若备份失败会拒绝删除）')
   } finally {
@@ -548,7 +913,9 @@ async function doPurge() {
 
 onMounted(() => {
   loadTables()
-  loadBackups()
+  // 状态条三项另走 /backups/status，与备份列表并行拉取（互不阻塞，各自失败各自降级）
+  loadBackupStatus()
+  refreshBackups()
 })
 </script>
 
@@ -730,5 +1097,65 @@ onMounted(() => {
 .danger-text {
   color: #d93026;
   font-weight: 700;
+}
+
+/* ——— 备份状态条 ——— */
+.status-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.status-item {
+  background: #fafbfc;
+  border: 1px solid #eef1f5;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.status-label {
+  font-size: 16px;
+  color: #7a8290;
+  margin-bottom: 6px;
+}
+
+.status-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #1f2329;
+}
+
+.status-sub {
+  margin-top: 6px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+/* 月份表：展开区明细 */
+.month-detail {
+  padding: 8px 12px 4px 48px;
+}
+
+.detail-foot {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.backup-alert {
+  margin-bottom: 12px;
+}
+
+.del-wrap {
+  display: inline-flex;
+}
+
+.del-hint {
+  margin-left: 6px;
 }
 </style>

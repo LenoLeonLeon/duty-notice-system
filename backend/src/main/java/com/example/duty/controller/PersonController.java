@@ -23,9 +23,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
- * 人员管理 · 板块一「人员信息」（增补 v2 §37.2 / §37.4）。
+ * 人员管理 · 板块一「人员信息」。
  *
- * <p>读：ADMIN / HQ / DEPT / GUEST；写：ADMIN / HQ（部门只读、访客被拦截器拦）。
+ * <p>读：ADMIN / HQ / DEPT / GUEST；写：ADMIN / HQ（分队只读、访客被拦截器拦）。
  * 权限与数据范围判定都在 {@link PersonService} 内。
  */
 @RestController
@@ -45,7 +45,7 @@ public class PersonController {
 
     // ==================== 人员 ====================
 
-    /** 列表；{@code personType=MANAGER|STAFF|NONE} 按人员类别筛选（非法值 400，§42.3）。 */
+    /** 列表；{@code personType=OFFICER|SOLDIER|NONE} 按人员类别筛选（非法值 400，）。 */
     @GetMapping
     public Map<String, Object> list(@RequestParam(required = false) Long orgId,
                                     @RequestParam(required = false) String keyword,
@@ -104,7 +104,7 @@ public class PersonController {
      *
      * <p>表头：不传 {@code columns} 时 = 单位列（跨单位导出）+ 序号 + 固定列 + 自定义列 + 当前状态；
      * 传了 {@code columns}（逗号分隔的列 key，如 {@code seq,idCard,name,personType}）则**只导这些列且按该顺序**
-     * （增补 v2 §47.3），未知 key 静默忽略。
+     * ，未知 key 静默忽略。
      */
     @GetMapping("/export")
     public void export(@RequestParam(required = false) Long orgId,

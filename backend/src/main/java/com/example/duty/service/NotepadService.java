@@ -25,7 +25,7 @@ public class NotepadService {
     /** 首次创建记录时的留痕动作名 */
     private static final String ACTION_CREATE = "NOTEPAD_CREATE";
 
-    /** 导出文件名里的日期戳（增补 v2 §32.2）：记事本-yyyyMMdd.txt */
+    /** 导出文件名里的日期戳：记事本-yyyyMMdd.txt */
     private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.BASIC_ISO_DATE;
 
     /** 导出成品：UTF-8 字节 + 中文名（ASCII 兜底名由 controller 给）。 */
@@ -75,7 +75,7 @@ public class NotepadService {
     }
 
     /**
-     * 导出为 .txt（增补 v2 §32.2）：只导当前账号自己那条，UTF-8 无 BOM。
+     * 导出为 .txt：只导当前账号自己那条，UTF-8 无 BOM。
      * <p>内容为空（含全空白）按业务错误 400「记事本为空」处理，不产出 0 字节文件。
      */
     @Transactional(readOnly = true)

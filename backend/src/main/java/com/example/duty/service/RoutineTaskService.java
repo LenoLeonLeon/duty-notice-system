@@ -32,9 +32,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 经常性工作（增补 v2 §32.3、§48）。
+ * 经常性工作。
  *
- * <p>「约定时间」有两种表达：{@code due_rule + due_time}（§48.2，非 DAILY 周期的推荐形态，
+ * <p>「约定时间」有两种表达：{@code due_rule + due_time}（，非 DAILY 周期的推荐形态，
  * 由规则相对今天解析出下一次日期）与旧的 {@code due_date + due_time}（存量数据，
  * {@code due_rule} 为空时生效，不迁移）。{@code period} 只在 {@code cycle=DAILY} 时有意义。
  *
@@ -42,7 +42,7 @@ import java.util.Objects;
  * {@code now >= notifyAt && !done} → 提示中（前端置顶 + 标黄）。提前量按周期固定：
  * DAILY=0、WEEKLY=1 天、MONTHLY=3 天、QUARTERLY/HALFYEARLY/YEARLY=7 天。
  *
- * <p>权限：中心/管理员建改删；部门/技术组只看到发给本单位的并能点「已完成」；访客只读。
+ * <p>权限：中心/管理员建改删；分队/技术组只看到发给本单位的并能点「已完成」；访客只读。
  */
 @Service
 public class RoutineTaskService {
@@ -78,7 +78,7 @@ public class RoutineTaskService {
             RoutineTask.PERIOD_EVENING, LocalTime.of(20, 0));
 
     /**
-     * 各周期允许的规则（增补 v2 §48.2）。DAILY 不用规则（保留 period + 时间）。
+     * 各周期允许的规则。DAILY 不用规则（保留 period + 时间）。
      * 非 DAILY 周期必须落到这里的某一项，否则 code=400。
      */
     private static final Map<String, List<String>> CYCLE_RULES = Map.of(
@@ -88,7 +88,7 @@ public class RoutineTaskService {
             RoutineTask.CYCLE_HALFYEARLY, List.of("H_START", "H_END"),
             RoutineTask.CYCLE_YEARLY, List.of("Y_START", "Y_END"));
 
-    /** 规则文案（增补 v2 §48.5）：「每周三」「每月月底」「每季度初」「每期初」「每年年初」 */
+    /** 规则文案：「每周三」「每月月底」「每季度初」「每期初」「每年年初」 */
     private static final Map<String, String> RULE_TEXT = Map.ofEntries(
             Map.entry("W1", "每周一"),
             Map.entry("W2", "每周二"),
@@ -120,14 +120,14 @@ public class RoutineTaskService {
     private final OrgRepository orgRepo;
     private final SysUserRepository userRepo;
     private final LogService logService;
-    /** 增补 v2 §33.1：部门级访客可见范围与 DEPT 同口径 */
+    /** 部门级访客可见范围与 DEPT 同口径 */
     private final ScopeService scope;
 
-    /** 增补 v2 §34.4：列表分页 size 上限 200 */
+    /** 列表分页 size 上限 200 */
     private static final int SIZE_MAX = 200;
     private static final int SIZE_DEFAULT = 50;
 
-    /** 增补 v2 §49.3：完成记录一次最多取 50 条（默认 5） */
+    /** 完成记录一次最多取 50 条（默认 5） */
     private static final int LOG_LIMIT_MAX = 50;
     private static final int LOG_LIMIT_DEFAULT = 5;
 
@@ -158,10 +158,10 @@ public class RoutineTaskService {
     }
 
     /**
-     * 分页版列表（增补 v2 §34.4）：不传分页参数时是「第一页 50 条 + total」，
+     * 分页版列表：不传分页参数时是「第一页 50 条 + total」，
      * 老的 {@code total/items/dueCount/doneCount/allCount} 字段全部保留（向后兼容）。
      *
-     * <p>增补 v2 §49.4：新增 {@code enabled} 筛选，{@code 1}=只列启用的（默认）、
+     * <p>新增 {@code enabled} 筛选，{@code 1}=只列启用的（默认）、
      * {@code 0}=只列已停用的、{@code all}=全部。
      *
      * @param page 1 起；越界返回空页，不报错
@@ -252,7 +252,7 @@ public class RoutineTaskService {
         return view(t, LocalDateTime.now(), u, orgNameMap(), userNameMap());
     }
 
-    /** 可见行：中心/管理员/中心级访客看全部；部门/技术组/部门级访客只看发给本单位。 */
+    /** 可见行：中心/管理员/中心级访客看全部；分队/技术组/部门级访客只看发给本单位。 */
     private List<RoutineTask> visibleRows(AuthContext.CurrentUser u) {
         Long orgId = scope.readOrgId(u);
         if (orgId == null) {
@@ -277,7 +277,7 @@ public class RoutineTaskService {
     }
 
     /**
-     * 增补 v2 §49.4：{@code enabled=1|0|all}，缺省 1（只列启用的）。
+     * {@code enabled=1|0|all}，缺省 1（只列启用的）。
      *
      * <p>不传时默认 1 而不是 all —— 停用的事项是「已经不需要提示」的，
      * 默认列表里混进来会让「待完成」看上去永远做不完。要查停用的显式 {@code enabled=all}/{@code 0}。
@@ -339,7 +339,7 @@ public class RoutineTaskService {
     }
 
     /**
-     * 「已完成」= **完成本周期**（增补 v2 §49.1/49.2），不是永久结束。
+     * 「已完成」= **完成本周期**，不是永久结束。
      *
      * <p>写 {@code last_done_at = now}、{@code next_from = 本次解析日期 + 1 天}，
      * {@code done} 列**保持 0**（不再用 done=1 表示结束），并追加一条 {@code routine_task_log}。
@@ -354,7 +354,7 @@ public class RoutineTaskService {
             throw new BizException(BizException.CONFLICT, "该经常性工作已停用，无法标记完成");
         }
         boolean isReceiver = u.isUnit() && Objects.equals(t.getOrgId(), u.orgId());
-        if (!u.isHq() && !isReceiver) {
+        if (!u.isCamp() && !isReceiver) {
             throw new BizException(BizException.FORBIDDEN, u.isUnit()
                     ? "本单位不是该事项的接收单位" : "无权限操作该经常性工作");
         }
@@ -385,7 +385,7 @@ public class RoutineTaskService {
         return view(t, now, u, orgNameMap(), userNameMap());
     }
 
-    /** 增补 v2 §49.4：停用/启用（中心、管理员）。停用后不再提示，仍可物理删除。 */
+    /** 停用/启用（中心、管理员）。停用后不再提示，仍可物理删除。 */
     @Transactional
     public Map<String, Object> setEnabled(Long id, boolean enabled, AuthContext.CurrentUser u) {
         RoutineTask t = mustGet(id);
@@ -402,7 +402,7 @@ public class RoutineTaskService {
         return view(t, now, u, orgNameMap(), userNameMap());
     }
 
-    /** 增补 v2 §49.3：最近完成记录（默认 5 条，最多 50）。 */
+    /** 最近完成记录（默认 5 条，最多 50）。 */
     @Transactional(readOnly = true)
     public Map<String, Object> logs(Long id, Integer limit, AuthContext.CurrentUser u) {
         RoutineTask t = mustGet(id);
@@ -474,7 +474,7 @@ public class RoutineTaskService {
         } else {
             t.setPeriod(null);
         }
-        // 周期规则（增补 v2 §48.2）：DAILY 无规则；其它周期必须给本周期允许的规则。
+        // 周期规则：DAILY 无规则；其它周期必须给本周期允许的规则。
         // 只在「新建 / 显式改周期 / 显式给规则」时强校验，免得改标题把存量旧记录（due_rule 为空）拦成 400
         boolean ruleTouched = creating || has(body, "cycle")
                 || has(body, "dueRule", "due_rule");
@@ -505,7 +505,7 @@ public class RoutineTaskService {
             String raw = Json.str(body, "dueDate", "due_date");
             if (raw == null || raw.isBlank()) {
                 // 有规则时不必手选日期：由规则解析（due_date 列 NOT NULL，末尾统一落一份快照）。
-                // §49.5 起 DAILY 也不用手选：按「每天一次」滚动，日期由 anchor 推出，这里只落今天。
+                // 起 DAILY 也不用手选：按「每天一次」滚动，日期由 anchor 推出，这里只落今天。
                 if (t.getDueRule() != null) {
                     // 由规则解析，末尾统一落快照
                 } else if (RoutineTask.CYCLE_DAILY.equals(t.getCycle())) {
@@ -536,7 +536,7 @@ public class RoutineTaskService {
             t.setOwnerUserId(owner == null ? u.userId() : owner);
         }
         // due_rule 非空时 due_date 由规则解析：列为 NOT NULL，落一份「创建时」快照，
-        // 读取时再按今天重算（§48.3 每天自然滚动），所以快照不会成为对外口径
+        // 读取时再按今天重算（每天自然滚动），所以快照不会成为对外口径
         if (t.getDueRule() != null) {
             t.setDueDate(resolveByRule(t.getCycle(), t.getDueRule(), LocalDate.now()));
         }
@@ -581,7 +581,7 @@ public class RoutineTaskService {
         }
     }
 
-    /** 一条经常性工作算出来的「下一次约定时间」三件套（增补 v2 §48.3）。 */
+    /** 一条经常性工作算出来的「下一次约定时间」三件套。 */
     private static final class Resolved {
         private final LocalDate date;
         private final LocalTime time;
@@ -597,7 +597,7 @@ public class RoutineTaskService {
     }
 
     /**
-     * 解析一条工作的「本周期 / 下一周期」约定时间（增补 v2 §49.2，覆盖 §48.3）。
+     * 解析一条工作的「本周期 / 下一周期」约定时间。
      *
      * <p>算法（与契约 49.2 一一对应）：
      * <ol>
@@ -624,7 +624,7 @@ public class RoutineTaskService {
         if (rule != null) {
             date = resolveByRule(t.getCycle(), rule, anchor);
         } else if (RoutineTask.CYCLE_DAILY.equals(t.getCycle())) {
-            // DAILY 每天一次：不读 due_date，按 anchor 滚动（§49.5 所有周期行为统一）
+            // DAILY 每天一次：不读 due_date，按 anchor 滚动（所有周期行为统一）
             date = anchor;
         } else {
             // 兼容路径：没有规则的存量数据仍以 due_date 为准
@@ -645,7 +645,7 @@ public class RoutineTaskService {
     }
 
     /**
-     * 下次起算锚点（增补 v2 §49.2 第 1 步）：{@code max(today, next_from)}。
+     * 下次起算锚点：{@code max(today, next_from)}。
      * {@code next_from} 为空或已过期时就用今天。
      */
     private static LocalDate anchor(RoutineTask t, LocalDate today) {
@@ -654,7 +654,7 @@ public class RoutineTaskService {
     }
 
     /**
-     * 由规则解析「从 {@code anchor} 起的第一个满足规则的日期」（增补 v2 §48.3，锚点化后服务 §49.2）。
+     * 由规则解析「从 {@code anchor} 起的第一个满足规则的日期」。
      *
      * <p>解析出的日期 {@code >= anchor} 就用它，否则顺延一个周期：
      * 周三已过 → 下周三、本月 1 号已过 → 下月 1 号、本季已过 → 下一季度……
@@ -714,9 +714,9 @@ public class RoutineTaskService {
         Resolved r = resolve(t, now.toLocalDate());
         boolean done = Boolean.TRUE.equals(t.getDone());
         boolean enabled = !Boolean.FALSE.equals(t.getEnabled());
-        // 增补 v2 §49.2：notify = enabled && now >= notifyAt，与 done 列无关（done 不再表示结束）
+        // notify = enabled && now >= notifyAt，与 done 列无关（done 不再表示结束）
         boolean prompting = enabled && r.notifyAt != null && !now.isBefore(r.notifyAt);
-        // 增补 v2 §49.2 的简化判定：有过完成记录且当前不在提示态 = 本周期已完成
+        // 的简化判定：有过完成记录且当前不在提示态 = 本周期已完成
         boolean doneThisCycle = t.getLastDoneAt() != null && !prompting;
 
         Map<String, Object> m = new LinkedHashMap<>();
@@ -729,7 +729,7 @@ public class RoutineTaskService {
         m.put("cycleText", CYCLE_TEXT.getOrDefault(t.getCycle(), t.getCycle()));
         m.put("period", t.getPeriod());
         m.put("periodText", t.getPeriod() == null ? null : PERIOD_TEXT.get(t.getPeriod()));
-        // §48.3：dueRule / 规则文案 / 解析出的具体日期，dueDate·dueAt·notifyAt 一律按解析结果给
+        // ：dueRule / 规则文案 / 解析出的具体日期，dueDate·dueAt·notifyAt 一律按解析结果给
         m.put("dueRule", t.getDueRule());
         m.put("dueRuleText", t.getDueRule() == null ? null : RULE_TEXT.get(t.getDueRule()));
         m.put("dueDateResolved", r.date == null ? null : r.date.format(DATE_FMT));
@@ -742,7 +742,7 @@ public class RoutineTaskService {
         m.put("notify", prompting);
         m.put("done", done);
         m.put("doneAt", t.getDoneAt() == null ? null : t.getDoneAt().format(OUT_FMT));
-        // §49.2/49.3：本周期完成时间、下次起算锚点、启用状态、本周期是否已完成
+        // /49.3：本周期完成时间、下次起算锚点、启用状态、本周期是否已完成
         m.put("lastDoneAt", t.getLastDoneAt() == null ? null : t.getLastDoneAt().format(OUT_FMT));
         m.put("nextFrom", t.getNextFrom() == null ? null : t.getNextFrom().format(DATE_FMT));
         m.put("enabled", enabled);
@@ -751,9 +751,9 @@ public class RoutineTaskService {
         m.put("ownerName", t.getOwnerUserId() == null ? null : userNames.get(t.getOwnerUserId()));
         m.put("createdAt", t.getCreatedAt() == null ? null : t.getCreatedAt().format(OUT_FMT));
         m.put("updatedAt", t.getUpdatedAt() == null ? null : t.getUpdatedAt().format(OUT_FMT));
-        m.put("canManage", u.isHq());
+        m.put("canManage", u.isCamp());
         m.put("canDone", enabled && !done
-                && (u.isHq() || (u.isUnit() && Objects.equals(t.getOrgId(), u.orgId()))));
+                && (u.isCamp() || (u.isUnit() && Objects.equals(t.getOrgId(), u.orgId()))));
         return m;
     }
 

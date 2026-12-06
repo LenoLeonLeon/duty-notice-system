@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 /**
- * 经常性工作（增补 v2 §32.3）：周期性事项，到「约定时间 − 提前量」还没完成就置顶标黄。
+ * 经常性工作：周期性事项，到「约定时间 − 提前量」还没完成就置顶标黄。
  *
  * <p>「约定时间」由 {@code due_date + due_time} 组成；{@code period} 只在
  * {@code cycle=DAILY} 时有意义（上午/下午/晚上），未指定 due_time 时用 period 的默认时刻。
@@ -40,7 +40,7 @@ public class RoutineTask {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** 接收单位（org.id）：部门/技术组看到发给本单位的；中心本部为中心自己的 org_id */
+    /** 接收单位（org.id）：分队/技术组看到发给本单位的；中心本部为中心自己的 org_id */
     @Column(name = "org_id", nullable = false)
     private Long orgId;
 
@@ -63,7 +63,7 @@ public class RoutineTask {
     private LocalDate dueDate;
 
     /**
-     * 周期规则（增补 v2 §48.2）：非 DAILY 周期用「规则 + 时分」表达约定时间，
+     * 周期规则：非 DAILY 周期用「规则 + 时分」表达约定时间，
      * DAILY 与存量旧数据为 null（此时退回 {@code due_date}）。
      *
      * <p>取值：WEEKLY {@code W1..W7}（周一..周日）、MONTHLY {@code M_START/M_MID/M_END}、
@@ -88,20 +88,20 @@ public class RoutineTask {
     private LocalDateTime doneAt;
 
     /**
-     * 增补 v2 §49.2：本周期完成时间。非空即「本周期已完成」，提示消除，
+     * 本周期完成时间。非空即「本周期已完成」，提示消除，
      * 事项保留并自动指向下一周期；{@code done} 列不再置 1。
      */
     @Column(name = "last_done_at", columnDefinition = "datetime")
     private LocalDateTime lastDoneAt;
 
     /**
-     * 增补 v2 §49.2：下次起算锚点。完成时写入「本次约定日期 + 1 天」，
+     * 下次起算锚点。完成时写入「本次约定日期 + 1 天」，
      * 解析下一次约定日期时从 {@code max(today, next_from)} 起算。
      */
     @Column(name = "next_from")
     private LocalDate nextFrom;
 
-    /** 增补 v2 §49.4：停用后不再提示（替代原「完成即结束」）；默认启用。 */
+    /** 停用后不再提示（替代原「完成即结束」）；默认启用。 */
     @Column(name = "enabled", nullable = false, columnDefinition = "tinyint(1) DEFAULT 1")
     private Boolean enabled = Boolean.TRUE;
 

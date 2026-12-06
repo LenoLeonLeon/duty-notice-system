@@ -11,7 +11,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 
 /**
- * 通知提醒（增补 v2 §25.5）：按账号独立，到点由前端轮询 /api/notices/reminders/due 弹窗。
+ * 通知提醒：按账号独立，到点由前端轮询 /api/notices/reminders/due 弹窗。
  * <p>{@code fired=1} 表示已推送过，同一条提醒不再重复弹。
  */
 @Entity

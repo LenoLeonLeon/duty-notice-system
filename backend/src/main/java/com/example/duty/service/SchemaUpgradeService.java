@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * 启动期结构升级（增补 v2 §24.1）。
+ * 启动期结构升级。
  *
  * <p>Hibernate 的 {@code ddl-auto=update} 只会加列，不会回填、也不会补 NOT NULL / 默认值，
  * 而 {@code notice.notice_date} 要求 DATE NOT NULL 且存量按 {@code DATE(created_at)} 回填。
@@ -64,12 +64,72 @@ public class SchemaUpgradeService implements ApplicationRunner {
         } catch (RuntimeException e) {
             log.error("routine_task.due_rule 结构升级失败：{}", e.getMessage(), e);
         }
+        try {
+            upgradeRemarkToAnnotation();
+        } catch (RuntimeException e) {
+            log.error("notice_remark → notice_annotation 数据迁移失败：{}", e.getMessage(), e);
+        }
     }
 
     /**
-     * routine_task.due_rule（增补 v2 §48.1/48.2）：补 {@code varchar(16)} 可空列。
+     * 批注合一的数据迁移：{@code notice_remark} 的每一行迁入 {@code notice_annotation}。
      *
-     * <p>不回填：存量行 {@code due_rule} 保持空，业务层按「空 → 退回旧 due_date」兼容（§48.3），
+     * <p>补 {@code org_id}（该 user 当前 {@code org_id}）与 {@code level}（组织推导：
+     * 根组织或 level=2 → {@code HQ}；组织名含「技术组」→ {@code TECH}；其余 → {@code DEPT}），
+     * 原 {@code created_at/updated_at/content/display_name/org_name} 原样保留。
+     *
+     * <p><b>跳过中心级作者</b>：{@code role in ('ADMIN','HQ')} 的 remark 行不迁移
+     * （中心级以 {@code notice.note} 为准，避免同一中心级出现两条），跳过的条数单独打日志。
+     *
+     * <p><b>幂等</b>：单条 {@code insert ... select ... where not exists}，
+     * 「annotation 已有同键行」的来源行不参与插入 —— 第一次跑完每条 remark 都有了同键行，
+     * 第二次执行命中 0 行，是空转（外加 {@code uk_notice_annotation_notice_user} 唯一约束兜底）。
+     *
+     * <p>迁移后 {@code notice_remark} 不再读写，表保留不删（/）。
+     */
+    private void upgradeRemarkToAnnotation() {
+        if (!tableExists("notice_remark")) {
+            log.info("notice_remark 表尚不存在，跳过批注合一迁移");
+            return;
+        }
+        if (!tableExists("notice_annotation")) {
+            log.info("notice_annotation 表尚不存在，跳过批注合一迁移");
+            return;
+        }
+        Integer skipped = jdbc.queryForObject(
+                "select count(*) from notice_remark r "
+                        + "left join sys_user u on u.id = r.user_id "
+                        + "where coalesce(u.role, '') in ('ADMIN','HQ')", Integer.class);
+        int migrated = jdbc.update(
+                "insert into notice_annotation "
+                        + "(notice_id, user_id, org_name, org_id, display_name, `level`, content, created_at, updated_at) "
+                        + "select r.notice_id, r.user_id, r.org_name, u.org_id, r.display_name, "
+                        + "  case when o.parent_id is null or o.level = 2 then 'HQ' "
+                        + "       when o.name like '%技术组%' then 'TECH' "
+                        + "       else 'DEPT' end, "
+                        + "  r.content, r.created_at, r.updated_at "
+                        + "from notice_remark r "
+                        + "left join sys_user u on u.id = r.user_id "
+                        + "left join org o on o.id = u.org_id "
+                        + "where coalesce(u.role, '') not in ('ADMIN','HQ') "
+                        + "  and not exists ("
+                        + "  select 1 from notice_annotation a "
+                        + "  where a.notice_id = r.notice_id and a.user_id = r.user_id)");
+        if (migrated > 0) {
+            log.warn("notice_remark → notice_annotation 迁移 {} 条（，补 org_id/level）", migrated);
+        } else {
+            log.info("notice_remark → notice_annotation 无待迁移行（幂等空转，）");
+        }
+        if (skipped != null && skipped > 0) {
+            log.warn("notice_remark 中作者为 ADMIN/HQ 的 {} 条按 跳过不迁移（中心级以 note 为准）",
+                    skipped);
+        }
+    }
+
+    /**
+     * routine_task.due_rule：补 {@code varchar(16)} 可空列。
+     *
+     * <p>不回填：存量行 {@code due_rule} 保持空，业务层按「空 → 退回旧 due_date」兼容，
      * 所以这一步只加列，不动一行数据。
      */
     private void upgradeRoutineTaskDueRule() {
@@ -86,7 +146,7 @@ public class SchemaUpgradeService implements ApplicationRunner {
     }
 
     /**
-     * person.person_type（增补 v2 §42.1）：补列 → 存量按「部职别」关键字回填一次。
+     * person.person_type：补列 → 存量按「部职别」关键字回填一次。
      *
      * <p>幂等：回填只针对 {@code person_type} 仍为空的行，命中即写，下次启动已无可写行；
      * 未命中的（如「文书」「测试岗」）保持 null（未分类），手工改过的值不会被覆盖。
@@ -119,7 +179,7 @@ public class SchemaUpgradeService implements ApplicationRunner {
     }
 
     /**
-     * person_status 的审核流字段（增补 v2 §41.1）：补列 → 存量一律回填 APPROVED。
+     * person_status 的审核流字段：补列 → 存量一律回填 APPROVED。
      *
      * <p>存量记录是审核流上线前录入的，回填 APPROVED 才能保证「别的单位也能看到」这一旧行为不变；
      * 业务层对 null 同样按 APPROVED 兜底，两处口径一致。
@@ -154,7 +214,7 @@ public class SchemaUpgradeService implements ApplicationRunner {
     }
 
     /**
-     * person_status 的归队确认字段（增补 v2 §44.2）：补 backed / backed_at / backed_by，
+     * person_status 的归队确认字段：补 backed / backed_at / backed_by，
      * 存量一律回填 {@code backed=0}（历史记录默认「未归队确认」，才能留在默认列表里）。
      * ddl-auto=update 通常已建列，这里幂等兜底，供已建表的老库升级。
      */
@@ -181,7 +241,7 @@ public class SchemaUpgradeService implements ApplicationRunner {
         }
     }
 
-    /** notice.scope（增补 v2 §25.7）：补列 → 存量一律回填 SHARED。 */
+    /** notice.scope：补列 → 存量一律回填 SHARED。 */
     private void upgradeNoticeScope() {
         if (!tableExists("notice")) {
             log.info("notice 表尚不存在，跳过 notice.scope 升级");

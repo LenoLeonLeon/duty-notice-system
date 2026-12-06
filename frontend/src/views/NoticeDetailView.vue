@@ -9,8 +9,8 @@
               <span class="head-title">{{ detail?.title || '通知详情' }}</span>
             </div>
             <div class="head-ops" data-testid="detail-head-ops">
-              <!-- 增补 v2 第 25.4 / 25.5 节：置顶与提醒都是「按账号」的，任何能看到该通知的人都能操作。
-                   增补 v2 第 33.2 节：访客一律只读 —— 置顶、设置提醒同样禁止，按钮直接隐藏。 -->
+              <!-- 第 25.4 / 25.5 节：置顶与提醒都是「按账号」的，任何能看到该通知的人都能操作。
+                   访客一律只读 —— 置顶、设置提醒同样禁止，按钮直接隐藏。 -->
               <template v-if="!auth.isVisitor">
                 <el-button :type="detail?.pinned ? 'warning' : 'default'" :loading="pinBusy" @click="togglePin">
                   {{ detail?.pinned ? '取消置顶' : '置顶' }}
@@ -62,7 +62,7 @@
           <span v-if="remindAt" class="tag-remind">提醒时间：{{ remindAt }}</span>
         </div>
 
-        <!-- 增补 v2 第 25.5 节：已有提醒时明确显示时间，并可当场取消 -->
+        <!-- 已有提醒时明确显示时间，并可当场取消 -->
         <el-alert v-if="remindAt" class="remind-alert" type="info" :closable="false" show-icon>
           <template #title>
             提醒时间：<b class="remind-at">{{ remindAt }}</b>（到点后系统会弹出「值班提醒」）
@@ -83,12 +83,6 @@
           <div class="pre-wrap body-text"><TimeText :text="detail?.content || '（无正文）'" /></div>
         </div>
 
-        <!-- 备注：正文之外的第二处自由文本，同样做时间标红（空备注不占位） -->
-        <div v-if="detail?.note" class="section">
-          <div class="section-title">备注</div>
-          <div class="pre-wrap note-text"><TimeText :text="detail.note" /></div>
-        </div>
-
         <div class="section">
           <div class="section-title">
             时间节点
@@ -96,7 +90,7 @@
           </div>
           <div v-if="!nodes.length" class="muted">无时间节点</div>
           <div v-for="n in nodes" :key="n.id" class="node-item">
-            <!-- 增补 v2 第 33.2 节：节点完成是写操作，访客只读（勾选框可见但禁用） -->
+            <!-- 节点完成是写操作，访客只读（勾选框可见但禁用） -->
             <el-checkbox :model-value="!!n.done" :disabled="busy || auth.isVisitor" @change="toggleNode(n)">
               <span :class="['node-time', { 'node-red': isNodeRed(n, detail) }]">{{ formatDateTime(n.nodeTime) }}</span>
               <span v-if="n.label" class="node-label">· {{ n.label }}</span>
@@ -105,52 +99,83 @@
           </div>
         </div>
 
-        <!-- 增补 v2 第 25.2 节：备注区，每个账号各写一条，所有人可见；没填的不显示 -->
-        <div class="section remark-section">
+        <!-- 第 55.7 / 57.1 节：原「备注」两处与「批示」区合并为一个「批注」区。
+             起后端把 notice.note 合成为 annotations 里的一条普通批注（isNote: true，作者＝录入人），
+             所以这里只渲染按级别分组的 annotations，不再单独渲染 note、也不出现任何额外汇总行。 -->
+        <div class="section annotation-section" data-testid="annotation-section">
           <div class="section-title">
-            备注
-            <span class="hint">（每个账号各写一条，所有人可见；没填的不占位）</span>
+            批注
+            <span class="hint">（中心级批注全场可见；部门级 / 技术组批注仅同单位可见；每个账号一条，再写即覆盖自己那条）</span>
           </div>
-          <div v-if="visibleRemarks.length" class="remark-list">
-            <div v-for="r in visibleRemarks" :key="r.userId" class="remark-row" :class="{ mine: isMine(r) }">
-              <span class="remark-org">{{ r.orgName || r.displayName || '未知单位' }}：</span>
-              <span class="remark-content">{{ r.content }}</span>
-              <span v-if="isMine(r)" class="remark-self">（我）</span>
+
+          <div v-if="annotationGroups.length" class="annotation-list" data-testid="annotation-list">
+            <div
+              v-for="g in annotationGroups"
+              :key="g.level"
+              class="annotation-group"
+              :data-testid="`annotation-group-${g.level}`"
+            >
+              <div class="annotation-level" data-testid="annotation-level">{{ g.text }}</div>
+              <div v-for="a in g.rows" :key="a.key" class="annotation-row" :class="{ mine: a.mine }">
+                <div class="annotation-head">
+                  <span v-if="a.name" class="annotation-who" data-testid="annotation-who">{{ a.name }}</span>
+                  <span v-if="a.mine" class="annotation-self">（我）</span>
+                  <span v-if="a.time" class="annotation-time">{{ a.time }}</span>
+                </div>
+                <div class="annotation-content">{{ a.content }}</div>
+              </div>
             </div>
           </div>
-          <div v-else class="muted remark-empty">还没有人填写备注</div>
+          <div v-else class="muted annotation-empty" data-testid="annotation-empty">还没有批注</div>
 
-          <div class="remark-edit">
-            <!-- 增补 v2 第 33.2 / 33.3 节：访客只读 —— 备注仍**可见**（上面列表照常展示），
-                 但输入框与「保存备注」按钮隐藏，只留一句只读提示。 -->
-            <template v-if="auth.isVisitor">
-              <el-alert
-                class="remark-readonly"
-                type="info"
-                :closable="false"
-                show-icon
-                title="访客账号为只读，仅可使用记事本"
-                description="备注可以查看，但不能填写或修改（含自己那条）。"
-                data-testid="remark-readonly"
-              />
-            </template>
-            <template v-else>
-              <el-input
-                v-model="remarkDraft"
-                type="textarea"
-                :rows="3"
-                maxlength="1000"
-                show-word-limit
-                resize="vertical"
-                :placeholder="`以「${auth.orgName || auth.displayName || '本人'}」的身份填写备注（留空保存＝删除自己那条）`"
-              />
-              <div class="remark-actions">
-                <el-button type="primary" :loading="remarkBusy" @click="saveRemark">保存备注</el-button>
-                <span class="hint">只能改自己那条，别人的只读</span>
-              </div>
-            </template>
+          <div class="annotation-edit">
+            <!-- 三种角色共用一个输入框，统一调 PUT /notices/{id}/annotation，
+                 后端按角色分流（中心级写 notice.note，其他写自己那条 annotation）；空内容＝清空 / 删除自己那条 -->
+            <el-input
+              v-model="annotationDraft"
+              type="textarea"
+              :rows="12"
+              class="annotation-input"
+              maxlength="2000"
+              show-word-limit
+              resize="vertical"
+              :placeholder="annotationPlaceholder"
+              data-testid="annotation-input"
+            />
+            <div class="annotation-actions">
+              <el-button type="primary" :loading="annotationBusy" data-testid="annotation-save" @click="saveAnnotation">
+                保存批注
+              </el-button>
+              <span class="hint">{{ annotationHint }}</span>
+            </div>
           </div>
         </div>
+
+        <!-- 催办记录（只读）。把「催办」按钮搬到列表后，
+             这里保留只读展示 —— 否则下级只能在列表看到「已催办 N 次」却读不到领导催了什么。
+             可见范围由后端 visibleToViewer 决定：中心级催办全员可见，部门/技术组催办仅本单位可见。 -->
+        <div v-if="urges.length" class="section urge-section" data-testid="urge-section">
+          <div class="section-title">
+            催办
+            <span class="hint">（领导催办留痕，只读；催办入口在通知列表）</span>
+          </div>
+          <div class="urge-list" data-testid="urge-list">
+            <div
+              v-for="(u, i) in urges"
+              :key="`${u.userId}-${u.createdAt}-${i}`"
+              class="urge-row"
+              data-testid="urge-row"
+            >
+              <div class="urge-head">
+                <span class="urge-who" data-testid="urge-who">{{ u.displayName }}</span>
+                <span class="urge-level">{{ u.levelText || '' }}</span>
+                <span class="urge-time">{{ formatDateTime(u.createdAt) }}</span>
+              </div>
+              <div v-if="u.content" class="urge-content">{{ u.content }}</div>
+            </div>
+          </div>
+        </div>
+
 
         <div class="section">
           <div class="section-title">各单位状态</div>
@@ -176,6 +201,7 @@
         </div>
       </el-card>
 
+
       <el-dialog v-model="remindVisible" title="提醒下级" width="560px">
         <div class="hint" style="margin-bottom: 10px">
           勾选要提醒的单位；不勾选 = 全部接收单位。被提醒的单位下次加载列表时会置顶并标黄一次。
@@ -191,7 +217,7 @@
         </template>
       </el-dialog>
 
-      <!-- 增补 v2 第 25.5 节：设置提醒（按账号，到点弹窗；格式 YYYY-MM-DD HH:mm） -->
+      <!-- 设置提醒（按账号，到点弹窗；格式 YYYY-MM-DD HH:mm） -->
       <el-dialog v-model="reminderVisible" title="设置提醒" width="480px">
         <div class="hint" style="margin-bottom: 10px">
           到点后系统会弹出「值班提醒」：该处理通知了。提醒只对你自己生效。
@@ -235,9 +261,8 @@ const busy = ref(false)
 const remindVisible = ref(false)
 const remindOrgIds = ref([])
 
-// ——— 增补 v2 第 25.2 / 25.4 / 25.5 节：备注 / 置顶 / 提醒（都按账号，前端不传 userId） ———
-const remarkDraft = ref('')
-const remarkBusy = ref(false)
+// ——— 第 25.4 / 25.5 节：置顶 / 提醒（都按账号，前端不传 userId） ———
+// 备注（remark）已并入「批注」，前端不再有独立的备注状态
 const pinBusy = ref(false)
 const reminderVisible = ref(false)
 const reminderDraft = ref('')
@@ -275,11 +300,75 @@ function isMine(r) {
   return myUserId.value !== null && myUserId.value !== undefined && Number(r.userId) === Number(myUserId.value)
 }
 
-/** 备注区：空白内容一律不显示（契约 25.2「没填的不显示」） */
-const visibleRemarks = computed(() =>
-  (Array.isArray(detail.value?.remarks) ? detail.value.remarks : []).filter(
-    (r) => r && String(r.content == null ? '' : r.content).trim() !== ''
+// ——— 批注（中心级＝detail.note，其他＝detail.annotations；一个输入框按角色分流） ———
+const annotationDraft = ref('')
+const annotationBusy = ref(false)
+
+/** 中心级写入口：ADMIN / HQ 写的是 notice.note*/
+const campLevel = computed(() => auth.isAdmin || auth.isCamp)
+
+/** 展示顺序：中心级 → 部门级 → 技术组*/
+const ANNOTATION_LEVELS = [
+  { level: 'HQ', text: '中心级' },
+  { level: 'DEPT', text: '部门级' },
+  { level: 'TECH', text: '技术组' }
+]
+
+/**
+ * 空内容一律不渲染（只为有内容的组渲染）。
+ * 口径：后端**不再**排除 level=HQ 的批注行（中心级领导写的就是这种），归入中心级组；
+ * 历史上 曾要求排除，那种口径下中心属领导写的批示会凭空消失，故前端按「不丢用例」实现。
+ */
+const otherAnnotations = computed(() =>
+  (Array.isArray(detail.value?.annotations) ? detail.value.annotations : []).filter(
+    (a) => a && String(a.content == null ? '' : a.content).trim() !== ''
   )
+)
+
+/** 组内行只带 姓名 / 内容 / 时间 / 是否自己那条，级别与单位由组标题承载 */
+const annotationGroups = computed(() => {
+  const groups = ANNOTATION_LEVELS.map((l) => ({ level: l.level, text: l.text, rows: [] }))
+  const byLevel = {}
+  groups.forEach((g) => {
+    byLevel[g.level] = g
+  })
+  // ：录入人写的那条已由后端合成进 annotations（isNote: true），因此中心级组＝level=HQ 的行，
+  // 与其他人写的批注格式完全一致（姓名 + 内容 + 时间），前端不再有任何单独的 note 渲染分支。
+  otherAnnotations.value.forEach((a) => {
+    const g = byLevel[a.level] || byLevel.DEPT
+    g.rows.push({
+      // key 带 isNote 后缀：合成的那条与作者自己的批注可能是同一 userId、同一级别
+      key: `${g.level}-${a.userId}${a.isNote ? '-note' : ''}`,
+      name: annotationWho(a),
+      content: String(a.content).trim(),
+      time: formatDateTime(a.updatedAt || a.createdAt),
+      mine: isMine(a)
+    })
+  })
+  return groups.filter((g) => g.rows.length)
+})
+
+/** 行内只显示姓名，不拼「级别 · 单位」前缀 */
+function annotationWho(a) {
+  return a?.displayName || ''
+}
+
+/** ：按角色给不同 placeholder（中心级 / 部门·技术组 / 领导） */
+const annotationPlaceholder = computed(() => {
+  if (campLevel.value) return '更新中心级批注（留空保存＝清空）'
+  if (auth.isVisitor) return '填写批示（留空保存＝删除自己那条）'
+  return '以自己的名义写批注（留空保存＝删除自己那条）'
+})
+
+const annotationHint = computed(() =>
+  campLevel.value ? '一条中心级批注，所有人可见' : '只能改自己那条，别人的只读'
+)
+
+/** ：催办记录（只读）。后端已按可见性过滤并倒序下发，这里再排一次兜底。 */
+const urges = computed(() =>
+  (Array.isArray(detail.value?.urges) ? detail.value.urges : [])
+    .slice()
+    .sort((a, b) => String(b?.createdAt || '').localeCompare(String(a?.createdAt || '')))
 )
 
 /** 接口没上线时给一句人话，不把 axios 的英文原文甩给用户 */
@@ -291,7 +380,7 @@ function friendly(e, fallback) {
 const units = computed(() => detail.value?.units || [])
 const nodes = computed(() => detail.value?.nodes || [])
 
-// 增补 v2 第 31.4 节：访客（GUEST）一律没有「编辑 / 删除 / 提醒下级 / 完成 / 撤回」，
+// 访客（GUEST）一律没有「编辑 / 删除 / 提醒下级 / 完成 / 撤回」，
 // 不依赖后端 canEdit/canRemind/canComplete 是否已下发该角色（后端同样返回 403，这里是双保险）。
 const canEdit = computed(
   () => !auth.isVisitor && (detail.value?.canEdit === undefined ? auth.canManageNotices : !!detail.value.canEdit)
@@ -325,9 +414,14 @@ async function load() {
   loading.value = true
   try {
     detail.value = await noticeApi.detail(route.params.id)
-    // 自己那条备注回填到编辑框；别人的只读渲染在上方列表里
-    const mine = (detail.value?.remarks || []).find(isMine)
-    remarkDraft.value = mine?.content || ''
+    // 中心级回填 notice.note；其他角色回填自己那条 annotation
+    if (campLevel.value) {
+      annotationDraft.value = detail.value?.note || ''
+    } else {
+      // 回填「自己那条批注」：跳过 isNote 的合成行（录入人的 note 不是本账号可写的批注行）
+      const mineAnnotation = (detail.value?.annotations || []).find((a) => isMine(a) && !a?.isNote)
+      annotationDraft.value = mineAnnotation?.content || ''
+    }
     // 提醒：服务端给了就以服务端为准并清掉本地缓存；没给则用本地缓存兜底
     const serverRemindAt = detail.value?.remindAt || detail.value?.reminderAt || ''
     if (serverRemindAt) {
@@ -355,7 +449,7 @@ async function toggleNode(node) {
   try {
     if (node.done) await noticeApi.nodeUndo(route.params.id, node.id)
     else await noticeApi.nodeDone(route.params.id, node.id)
-    // 增补 v2 第 18.4 节：多节点通知里勾单个节点，用 toast 明确「整条仍未完成」，不阻断操作
+    // 多节点通知里勾单个节点，用 toast 明确「整条仍未完成」，不阻断操作
     if (!node.done && nodes.value.length >= 2) ElMessage.info('仅完成该节点，整条通知仍未完成')
     await load()
   } catch (e) {
@@ -396,7 +490,7 @@ async function doDelete() {
   }
 }
 
-/* 增补 v2 第 25.4 节：置顶 / 取消置顶（按账号，只影响自己列表里的排序） */
+/* 置顶 / 取消置顶（按账号，只影响自己列表里的排序） */
 async function togglePin() {
   if (pinBusy.value) return
   pinBusy.value = true
@@ -417,22 +511,25 @@ async function togglePin() {
   }
 }
 
-/* 增补 v2 第 25.2 节：只写自己那条备注；留空保存＝删除自己那条 */
-async function saveRemark() {
-  if (remarkBusy.value) return
-  remarkBusy.value = true
+/* 只写自己那条备注；留空保存＝删除自己那条 */
+async function saveAnnotation() {
+  if (annotationBusy.value) return
+  const content = annotationDraft.value.trim()
+  // ：空内容不是错误 —— 中心级清空 notice.note，其他角色删除自己那条，因此不做非空拦截
+  annotationBusy.value = true
   try {
-    await noticeApi.saveRemark(route.params.id, remarkDraft.value.trim())
-    ElMessage.success(remarkDraft.value.trim() ? '备注已保存' : '已清空自己那条备注')
+    await noticeApi.saveAnnotation(route.params.id, content)
+    if (campLevel.value) ElMessage.success(content ? '中心级批注已保存' : '已清空中心级批注')
+    else ElMessage.success(content ? '批注已保存' : '已删除自己那条批注')
     await load()
   } catch (e) {
-    ElMessage.error(friendly(e, '备注保存失败'))
+    ElMessage.error(friendly(e, '批注保存失败'))
   } finally {
-    remarkBusy.value = false
+    annotationBusy.value = false
   }
 }
 
-/* 增补 v2 第 25.5 节：设置提醒（YYYY-MM-DD HH:mm），到点由 ReminderWatcher 弹窗 */
+/* 设置提醒（YYYY-MM-DD HH:mm），到点由 ReminderWatcher 弹窗 */
 function pad2(n) {
   return String(n).padStart(2, '0')
 }
@@ -515,7 +612,7 @@ async function doComplete() {
   } catch (e) {
     return
   }
-  // 增补 v2 第 18.4 节：多节点通知「整条完成」前再多一道确认（nodeCount ≤ 1 保持原交互）
+  // 多节点通知「整条完成」前再多一道确认（nodeCount ≤ 1 保持原交互）
   const nodeCount = nodes.value.length
   if (nodeCount >= 2) {
     try {
@@ -672,16 +769,6 @@ watch(
   line-height: 1.85;
 }
 
-/* 备注：与正文同款排版，时间片段标红由 .t-red 负责 */
-.note-text {
-  background: #fafafa;
-  border: 1px solid #ebeef5;
-  border-radius: 6px;
-  padding: 14px 18px;
-  font-size: 19px;
-  line-height: 1.85;
-  color: #4e5969;
-}
 
 .node-item {
   display: flex;
@@ -701,7 +788,7 @@ watch(
   color: #4e5969;
 }
 
-/* ——— 增补 v2 第 25 节新增区块（字号一律 ≥16px，与全站字号体系一致） ——— */
+/* ——— 新增区块（字号一律 ≥16px，与全站字号体系一致） ——— */
 .tag-remind {
   background: #eef4ff;
   color: #1f4e79;
@@ -723,7 +810,8 @@ watch(
   font-size: 18px;
 }
 
-.remark-list {
+/* ——— 批注区（沿用原备注 / 批示区的视觉，不引新组件） ——— */
+.annotation-list {
   border: 1px solid #ebeef5;
   border-radius: 8px;
   background: #fafbfc;
@@ -731,10 +819,7 @@ watch(
   margin-bottom: 12px;
 }
 
-.remark-row {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
+.annotation-row {
   padding: 10px 2px;
   border-bottom: 1px dashed #ebeef5;
   font-size: 19px;
@@ -742,44 +827,134 @@ watch(
   color: #1f2329;
 }
 
-.remark-row:last-child {
+.annotation-row:last-child {
   border-bottom: none;
 }
 
-.remark-row.mine {
+/* 组标题：中心级 / 部门级 / 技术组（只为有内容的组渲染） */
+.annotation-level {
+  font-size: 17px;
+  font-weight: 700;
+  color: #8a94a6;
+  letter-spacing: 1px;
+  padding: 10px 2px 2px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.annotation-group + .annotation-group .annotation-level {
+  margin-top: 4px;
+}
+
+.annotation-row.mine {
   background: #fffbe6;
 }
 
-.remark-org {
+.annotation-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.annotation-who {
   font-weight: 700;
   color: #1f4e79;
-  white-space: nowrap;
 }
 
-.remark-content {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.remark-self {
+.annotation-self {
   color: #b25b00;
   font-size: 16px;
 }
 
-.remark-empty {
+.annotation-time {
+  margin-left: auto;
+  color: #8a94a6;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.annotation-content {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.annotation-empty {
   font-size: 17px;
   padding: 6px 2px 10px;
 }
 
-.remark-edit {
+.annotation-edit {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.remark-actions {
+/* 批注输入框放大（行数在模板里给到 8 行） */
+.annotation-input :deep(.el-textarea__inner) {
+  font-size: 17px;
+  line-height: 1.9;
+  min-height: 300px;
+  padding: 14px 16px;
+}
+
+.annotation-actions {
   display: flex;
   align-items: center;
   gap: 14px;
 }
+
+/* ——— ：催办记录（只读展示，视觉沿用批注区，不引新组件） ——— */
+.urge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.urge-row {
+  padding: 10px 14px;
+  background: #fff8e8;
+  border: 1px solid #f0e0bd;
+  border-left: 4px solid #e09a1b;
+  border-radius: 8px;
+}
+
+.urge-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.urge-who {
+  font-size: 18px;
+  font-weight: 700;
+  color: #a8630a;
+}
+
+.urge-level {
+  font-size: 16px;
+  font-weight: 600;
+  color: #8a5b00;
+  background: #fbe9a8;
+  border-radius: 999px;
+  padding: 1px 9px;
+}
+
+.urge-time {
+  font-size: 16px;
+  color: #7a8290;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.urge-content {
+  font-size: 19px;
+  line-height: 1.8;
+  color: #1f2329;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 </style>

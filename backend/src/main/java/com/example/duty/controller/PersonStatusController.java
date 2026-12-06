@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
- * 人员管理 · 板块二「人员在位状态」（增补 v2 §37.3 / §37.4，字段与导入按 **§38** 改造）。
+ * 人员管理 · 板块二「人员在位状态」。
  *
  * <p>读：所有账号（含访客，按组织范围）；写：**仅记录所属单位的 DEPT 账号**
  * （一部/二部/技术组各自填本单位，中心/管理员/访客只读、403）。
@@ -43,9 +43,9 @@ public class PersonStatusController {
     }
 
     /**
-     * 筛选：category / typeCode（多值逗号分隔）/ orgId / keyword / from / to / reviewStatus（§38.3、§41.3）
-     * + backed（§44.4：0=在队（默认）/ 1=已归队 / all=全部）
-     * + phase（§50.1：active=现在有变动（默认）/ upcoming=未到时间 / all=不按相位过滤）。
+     * 筛选：category / typeCode（多值逗号分隔）/ orgId / keyword / from / to / reviewStatus
+     * + backed（：0=在队（默认）/ 1=已归队 / all=全部）
+     * + phase（：active=现在有变动（默认）/ upcoming=未到时间 / all=不按相位过滤）。
      */
     @GetMapping
     public Map<String, Object> list(@RequestParam(required = false) Long orgId,
@@ -77,33 +77,33 @@ public class PersonStatusController {
         return ApiResult.ok();
     }
 
-    /** POST /api/person-status/{id}/approve → 审核通过（§41.1，仅中心/管理员） */
+    /** POST /api/person-status/{id}/approve → 审核通过（，仅中心/管理员） */
     @PostMapping("/{id}/approve")
     public Map<String, Object> approve(@PathVariable Long id) {
         return ApiResult.ok(service.approve(id));
     }
 
-    /** POST /api/person-status/{id}/reject body {note} → 退回 + 退回原因（§41.1，仅中心/管理员） */
+    /** POST /api/person-status/{id}/reject body {note} → 退回 + 退回原因（，仅中心/管理员） */
     @PostMapping("/{id}/reject")
     public Map<String, Object> reject(@PathVariable Long id,
                                       @RequestBody(required = false) Map<String, Object> body) {
         return ApiResult.ok(service.reject(id, body));
     }
 
-    /** POST /api/person-status/{id}/back → 归队确认（§44.3，本单位 DEPT + 中心/管理员） */
+    /** POST /api/person-status/{id}/back → 归队确认（，本单位 DEPT + 中心/管理员） */
     @PostMapping("/{id}/back")
     public Map<String, Object> back(@PathVariable Long id) {
         return ApiResult.ok(service.back(id));
     }
 
-    /** POST /api/person-status/{id}/unback → 撤销归队确认（§45.1，权限同 back，未归队 409） */
+    /** POST /api/person-status/{id}/unback → 撤销归队确认（，权限同 back，未归队 409） */
     @PostMapping("/{id}/unback")
     public Map<String, Object> unback(@PathVariable Long id) {
         return ApiResult.ok(service.unback(id));
     }
 
     /**
-     * GET /api/person-status/backed?days=30&orgId= → 最近归队记录（§45.2）。
+     * GET /api/person-status/backed?days=30&orgId= → 最近归队记录。
      * 只读，供前端「最近归队（N）」入口展示 + 逐条撤销。
      */
     @GetMapping("/backed")
@@ -112,14 +112,14 @@ public class PersonStatusController {
         return ApiResult.ok(service.recentBacked(days, orgId));
     }
 
-    /** GET /api/person-status/yearly?year=&orgId= → 全年状态统计（§45.3，年终总结用） */
+    /** GET /api/person-status/yearly?year=&orgId= → 全年状态统计（，年终总结用） */
     @GetMapping("/yearly")
     public Map<String, Object> yearly(@RequestParam(required = false) Integer year,
                                       @RequestParam(required = false) Long orgId) {
         return ApiResult.ok(service.yearly(year, orgId));
     }
 
-    /** GET /api/person-status/yearly/export?year=&orgId= → .xlsx 两个 sheet（§45.4） */
+    /** GET /api/person-status/yearly/export?year=&orgId= → .xlsx 两个 sheet*/
     @GetMapping("/yearly/export")
     public void yearlyExport(@RequestParam(required = false) Integer year,
                              @RequestParam(required = false) Long orgId,
@@ -135,8 +135,8 @@ public class PersonStatusController {
     }
 
     /**
-     * GET /api/person-status/rate?orgId=&date=yyyy-MM-dd → 在位率统计（增补 v2 §43.2）。
-     * 人员范围按 §42 组织范围收口，统计基于 §41.2 可见的记录；date 缺省=当天。
+     * GET /api/person-status/rate?orgId=&date=yyyy-MM-dd → 在位率统计。
+     * 人员范围按 组织范围收口，统计基于 可见的记录；date 缺省=当天。
      */
     @GetMapping("/rate")
     public Map<String, Object> rate(@RequestParam(required = false) Long orgId,
@@ -167,7 +167,7 @@ public class PersonStatusController {
         log.info("导出人员在位状态：{} 字节（{}）", file.bytes().length, file.fileName());
     }
 
-    /** POST /api/person-status/import?orgId=（multipart，匹配键=姓名，§38.5） */
+    /** POST /api/person-status/import?orgId=（multipart，匹配键=姓名，） */
     @PostMapping("/import")
     public Map<String, Object> importFile(
             @RequestParam(value = "file", required = false) MultipartFile file,

@@ -202,7 +202,7 @@ body {
   word-break: break-word;
 }
 
-/* 增补 v2 第 20 节：Element Plus 默认给 .cell 加了 overflow:hidden + text-overflow:ellipsis，
+/* Element Plus 默认给 .cell 加了 overflow:hidden + text-overflow:ellipsis，
    列被拖窄时会静默截断文字。这里在单元格内彻底取消省略与裁切，改为整段换行完整显示。 */
 .el-table__body td .cell {
   overflow: visible;
@@ -379,6 +379,7 @@ body {
 .tag-short,
 .tag-done,
 .tag-viewed,
+.tag-none,
 .tag-overdue {
   display: inline-flex;
   align-items: center;
@@ -395,6 +396,13 @@ body {
   background: var(--tag-run-bg);
   color: var(--tag-run-fg);
   border-color: #d7e0ea;
+}
+
+/* 领导「未批示」标记（已批示复用 .tag-done） */
+.tag-none {
+  background: #f4f5f7;
+  color: #8a94a6;
+  border-color: #e3e6ec;
 }
 
 .tag-long {
@@ -427,7 +435,7 @@ body {
   border-color: var(--tag-overdue-bg);
 }
 
-/* 「有改动」标签（增补 v2 第 32.4 节）：要醒目 —— 红底白字 + 轻微呼吸，打开详情后消失 */
+/* 「有改动」标签：要醒目 —— 红底白字 + 轻微呼吸，打开详情后消失 */
 .tag-changed {
   display: inline-flex;
   align-items: center;
@@ -496,7 +504,7 @@ body {
   background: #fff6d6 !important;
 }
 
-/* 置顶行（增补 v2 第 25.4 节）：左侧深蓝 4px 竖条 + 极浅蓝底，与 highlight 的橙色竖条区分 */
+/* 置顶行：左侧深蓝 4px 竖条 + 极浅蓝底，与 highlight 的橙色竖条区分 */
 .el-table__body tr.row-pinned > td.el-table__cell {
   box-shadow: none;
 }
@@ -589,7 +597,7 @@ body {
 }
 
 
-/* 备注列（详细模式下被压窄）：普通灰字，内容完整换行（增补 v2 第 20 节取消所有截断） */
+/* 备注列（详细模式下被压窄）：普通灰字，内容完整换行 */
 .el-table .cell-note .cell .note-clamp,
 .el-table .cell-note .cell .note-cell > div,
 .el-table .cell-note .cell .note-cell > span {
@@ -725,7 +733,7 @@ body {
 }
 
 /* ============================================================
-   人员在位状态（增补 v2 §44.1）后端 rowColor 的整行配色
+   人员在位状态后端 rowColor 的整行配色
    rowColor=RED（今日归队，归队时间＝今天）→ 整行浅红；
    rowColor=YELLOW（明日离队，离队时间＝明天）→ 整行浅黄。
    颜色语义只跟后端下发的 rowColor，前端不再按时间自己推算。

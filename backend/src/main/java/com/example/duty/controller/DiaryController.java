@@ -20,9 +20,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 /**
- * 值班日记导出（增补 v2 §22）：GET /api/diary/export → .docx 二进制流。
+ * 值班日记导出：GET /api/diary/export → .docx 二进制流。
  *
- * <p><b>仅 role=HQ</b>：管理员与部门一律 {code:403}（HTTP 200 由统一结构承载）。
+ * <p><b>仅 role=HQ</b>：管理员与分队一律 {code:403}（HTTP 200 由统一结构承载）。
  * 注意不能用 {@code AuthContext.requireCamp()}——它把 ADMIN 也算作中心。
  */
 @RestController
@@ -43,7 +43,7 @@ public class DiaryController {
     }
 
     /**
-     * 今日统计（增补 v2 §28.4）：{@code GET /api/diary/summary?date=yyyy-MM-dd}。
+     * 今日统计：{@code GET /api/diary/summary?date=yyyy-MM-dd}。
      * <p>date 缺省=今天。统计只算当前账号可见范围（scope + 接收单位），与列表口径一致。
      */
     @GetMapping("/summary")

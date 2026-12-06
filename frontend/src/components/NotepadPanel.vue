@@ -1,6 +1,6 @@
 <template>
   <aside v-if="open" class="notepad" :style="{ width: width + 'px' }" aria-label="记事本">
-    <!-- §50.4 左边缘拖拽手柄：拖动改宽度，双击恢复 300px -->
+    <!-- 左边缘拖拽手柄：拖动改宽度，双击恢复 300px -->
     <div
       class="np-resize"
       role="separator"
@@ -13,7 +13,7 @@
     <div class="np-head">
       <span class="np-title">记事本</span>
       <span class="np-status" :class="'is-' + status">{{ statusText }}</span>
-      <!-- 增补 v2 第 32.2 节：导出 txt（空记事本禁用并提示「记事本为空」） -->
+      <!-- 导出 txt（空记事本禁用并提示「记事本为空」） -->
       <button
         class="np-export"
         type="button"
@@ -55,7 +55,7 @@ import { useNoticeListStore } from '../stores/noticeList.js'
 import { useNotepadStore } from '../stores/notepad.js'
 import { useAuthStore } from '../stores/auth.js'
 
-/* ————— §50.4 记事本宽度：可拖动，按账号记 localStorage ————— */
+/* ————— 记事本宽度：可拖动，按账号记 localStorage ————— */
 const auth = useAuthStore()
 const DEFAULT_WIDTH = 300
 const MIN_WIDTH = 240
@@ -158,7 +158,7 @@ const open = computed({
 
 const taRef = ref(null)
 /**
- * 增补 v2 第 35.2 节：正文与「已保存内容」都放进 notepad store ——
+ * 正文与「已保存内容」都放进 notepad store ——
  * 事项记录页顶部的记事本区与本浮窗共用同一份数据，改一处另一处同步。
  */
 const np = useNotepadStore()
@@ -298,7 +298,7 @@ function scheduleRetry() {
 }
 
 /**
- * 增补 v2 第 32.2 节：导出记事本为 .txt。
+ * 导出记事本为 .txt。
  * 必须走 axios + responseType:'blob'（接口要 Authorization: Bearer，<a href> 直跳带不了 token），
  * 再用 createObjectURL 触发下载；文件名优先取 Content-Disposition 的 filename*=UTF-8''。
  * 后端「记事本为空」时回的是 code=400 的 JSON 信封（被包成 blob），先嗅首字节再决定是否存盘。
@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--card-shadow);
 }
 
-/* §50.4 左边缘 4px 拖拽手柄（贴着面板左边框，垂直拉满） */
+/* 左边缘 4px 拖拽手柄（贴着面板左边框，垂直拉满） */
 .np-resize {
   position: absolute;
   top: 0;

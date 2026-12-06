@@ -10,6 +10,6 @@ public interface RoutineTaskRepository extends JpaRepository<RoutineTask, Long> 
 
     List<RoutineTask> findAllByOrderByIdAsc();
 
-    /** 部门/技术组只看发给本单位的 */
+    /** 分队/技术组只看发给本单位的 */
     List<RoutineTask> findByOrgIdInOrderByIdAsc(Collection<Long> orgIds);
 }

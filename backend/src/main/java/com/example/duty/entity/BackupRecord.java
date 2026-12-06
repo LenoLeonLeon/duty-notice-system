@@ -33,6 +33,13 @@ public class BackupRecord {
     @Column(name = "file_path", length = 500)
     private String filePath;
 
+    /**
+     * 归档月份 yyyy-MM。
+     * 新记录一律写入；旧记录为 null，统计时按 started_at 推导，不回填不迁移。
+     */
+    @Column(name = "period", length = 7)
+    private String period;
+
     @Column(name = "size_bytes")
     private Long sizeBytes;
 
@@ -70,6 +77,14 @@ public class BackupRecord {
 
     public void setFilePath(String filePath) {
         this.filePath = filePath;
+    }
+
+    public String getPeriod() {
+        return period;
+    }
+
+    public void setPeriod(String period) {
+        this.period = period;
     }
 
     public Long getSizeBytes() {

@@ -61,7 +61,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { aiConfigApi } from '../api/index.js'
 
-// 从原 AdminAiView 抽出的 AI 配置面板（增补 v2 第 17.1 节）：
+// 从原 AdminAiView 抽出的 AI 配置面板：
 // 表单逻辑与字段一字不改，只把外层 AppLayout / 页标题去掉，供「系统维护」页内嵌。
 
 const loading = ref(false)

@@ -20,7 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
- * 周工作安排（增补 v2 §24.4 / §25.1）：周维度的 5 个接口。
+ * 周工作安排：周维度的 5 个接口。
  * <p>权限在 {@link WeekPlanService} 内统一判定：HQ 与 DEPT 可用，ADMIN 一律 403。
  */
 @RestController
@@ -54,7 +54,7 @@ public class WeekPlanController {
         return ApiResult.ok(service.delete(id));
     }
 
-    /** body {remark}：只改整周备注（增补 v2 §29.1），空串=清空。 */
+    /** body {remark}：只改整周备注，空串=清空。 */
     @PutMapping("/{id}/remark")
     public Map<String, Object> updateRemark(@PathVariable Long id,
                                             @RequestBody(required = false) Map<String, Object> body) {
@@ -68,8 +68,14 @@ public class WeekPlanController {
         return ApiResult.ok(service.addItem(id, body));
     }
 
+    /** 按模板生成：把本单位模板套到该周 → {inserted, skipped, weekId}。 */
+    @PostMapping("/{id}/apply-template")
+    public Map<String, Object> applyTemplate(@PathVariable Long id) {
+        return ApiResult.ok(service.applyTemplate(id));
+    }
+
     /**
-     * 导出 .xlsx（增补 v2 §25.1）：文件名 {@code <weekTitle><单位名>周工作安排.xlsx}。
+     * 导出 .xlsx：文件名 {@code <weekTitle><单位名>周工作安排.xlsx}。
      * <p>中文名只走 {@code filename*=UTF-8''}（RFC 6266），filename= 保持纯 ASCII，
      * 否则 Tomcat 会把整条 Content-Disposition 头丢掉。
      */
@@ -78,7 +84,7 @@ public class WeekPlanController {
         writeXlsx(service.export(id), "week-plan.xlsx", resp);
     }
 
-    /** 导出选中的表（§28.2-1）：body {@code {"ids":[1,2,3]}} → 一个 xlsx，每周一个 sheet。 */
+    /** 导出选中的表（-1）：body {@code {"ids":[1,2,3]}} → 一个 xlsx，每周一个 sheet。 */
     @PostMapping("/export")
     public void exportSelected(@RequestBody(required = false) Map<String, Object> body,
                                HttpServletResponse resp) throws IOException {
@@ -86,13 +92,13 @@ public class WeekPlanController {
         writeXlsx(file, "week-plans.xlsx", resp);
     }
 
-    /** 导出所有表（§28.2-2）：当前账号全部周。 */
+    /** 导出所有表（-2）：当前账号全部周。 */
     @GetMapping("/export-all")
     public void exportAll(HttpServletResponse resp) throws IOException {
         writeXlsx(service.exportAll(), "week-plans-all.xlsx", resp);
     }
 
-    /** 按日期范围导出（§28.2-3）：与 [from,to] 有交集的周。 */
+    /** 按日期范围导出（-3）：与 [from,to] 有交集的周。 */
     @GetMapping("/export-range")
     public void exportRange(@RequestParam(value = "from", required = false) String from,
                             @RequestParam(value = "to", required = false) String to,
@@ -112,5 +118,48 @@ public class WeekPlanController {
         resp.setContentLength(file.bytes().length);
         resp.getOutputStream().write(file.bytes());
         resp.flushBuffer();
+    }
+
+    /**
+     * 周工作安排模板：路径前缀是 {@code /api/week-plan-templates}，
+     * 与 {@code /api/week-plans} 不同，所以单独成一个 handler。
+     * <p>写成静态嵌套类是因为本次改动只允许动这个文件（不新增 controller 文件）；
+     * Spring 组件扫描对 static 嵌套类同样按独立 bean 注册，映射与普通 controller 无异。
+     * <p>权限一律走 {@link WeekPlanService}：{@code requireTechRoom()} + 单位取自登录态。
+     */
+    @RestController
+    @RequestMapping("/api/week-plan-templates")
+    public static class TemplateController {
+
+        private final WeekPlanService service;
+
+        public TemplateController(WeekPlanService service) {
+            this.service = service;
+        }
+
+        /** 本单位模板；没有就自动建空的（幂等）。 */
+        @GetMapping("/mine")
+        public Map<String, Object> mine() {
+            return ApiResult.ok(service.template());
+        }
+
+        /** body {weekday, period, content, person?} → 新增一条，返回该条。 */
+        @PostMapping("/items")
+        public Map<String, Object> addItem(@RequestBody(required = false) Map<String, Object> body) {
+            return ApiResult.ok(service.addTemplateItem(body));
+        }
+
+        /** body 同上 → 改一条，返回该条。 */
+        @PutMapping("/items/{id}")
+        public Map<String, Object> updateItem(@PathVariable Long id,
+                                              @RequestBody(required = false) Map<String, Object> body) {
+            return ApiResult.ok(service.updateTemplateItem(id, body));
+        }
+
+        /** 删一条，返回删除后的模板。 */
+        @DeleteMapping("/items/{id}")
+        public Map<String, Object> deleteItem(@PathVariable Long id) {
+            return ApiResult.ok(service.deleteTemplateItem(id));
+        }
     }
 }

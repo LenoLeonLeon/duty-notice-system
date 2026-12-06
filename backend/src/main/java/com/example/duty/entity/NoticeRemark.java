@@ -11,7 +11,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 
 /**
- * 通知备注（增补 v2 §25.2）：各账号对同一条通知各写一条，所有人可见，互不覆盖。
+ * 通知备注：各账号对同一条通知各写一条，所有人可见，互不覆盖。
  * <p>{@code (notice_id, user_id)} 唯一：一个账号对一条通知只有一条备注，写第二条即覆盖自己那条。
  */
 @Entity

@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @Table(name = "notice")
 public class Notice {
 
-    /** 可见范围常量（增补 v2 §25.7） */
+    /** 可见范围常量 */
     public static final String SCOPE_SHARED = "SHARED";
     public static final String SCOPE_PRIVATE = "PRIVATE";
 
@@ -32,7 +32,7 @@ public class Notice {
     @Column(name = "content", columnDefinition = "LONGTEXT")
     private String content;
 
-    /** 安全生产 / 宣传文化 / 物资保障 / 其他 */
+    /** 军事 / 政工 / 后勤 / 其他 */
     @Column(name = "category", length = 20)
     private String category;
 
@@ -57,7 +57,7 @@ public class Notice {
     private Long creatorId;
 
     /**
-     * 通知日期（增补 v2 §24.1）：录入/补录时指定的那一天，缺省=录入当天。
+     * 通知日期：录入/补录时指定的那一天，缺省=录入当天。
      * <p>列表 Tab（today/earlier）与值班日记二/三章一律按它判定；
      * {@code created_at} 仍记录真实提交时间，只用于「录入时间」展示与默认排序。
      */
@@ -79,7 +79,7 @@ public class Notice {
     @Column(name = "completed_by")
     private Long completedBy;
 
-    /** 软删除标记（增补 v2 §18.3）：TRUE = 已放入回收站，所有业务查询都要过滤掉 */
+    /** 软删除标记：TRUE = 已放入回收站，所有业务查询都要过滤掉 */
     @Column(name = "deleted", columnDefinition = "BIT(1) DEFAULT 0")
     private Boolean deleted = Boolean.FALSE;
 
@@ -92,8 +92,8 @@ public class Notice {
     private Long deletedBy;
 
     /**
-     * 可见范围（增补 v2 §25.7）：{@code SHARED} 中心/管理员录入，按接收单位可见（现有行为）；
-     * {@code PRIVATE} 部门/技术组录入，仅创建者可见。存量行一律视为 SHARED。
+     * 可见范围：{@code SHARED} 中心/管理员录入，按接收单位可见（现有行为）；
+     * {@code PRIVATE} 分队/技术组录入，仅创建者可见。存量行一律视为 SHARED。
      */
     @Column(name = "scope", length = 10)
     private String scope = SCOPE_SHARED;
@@ -263,7 +263,7 @@ public class Notice {
         this.scope = scope;
     }
 
-    /** 只有明确为 PRIVATE 才算私有：存量 NULL 一律按 SHARED 处理（§25.7）。 */
+    /** 只有明确为 PRIVATE 才算私有：存量 NULL 一律按 SHARED 处理。 */
     public boolean isPrivateScope() {
         return SCOPE_PRIVATE.equals(scope);
     }

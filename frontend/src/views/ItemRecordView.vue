@@ -10,12 +10,12 @@
           </div>
           <div class="bar-right">
             <el-button :loading="loading" @click="onRefresh">刷新</el-button>
-            <!-- 增补 v2 第 35.1 节：访客只读，不显示写操作 -->
+            <!-- 访客只读，不显示写操作 -->
             <el-button v-if="!readOnly" type="primary" :disabled="readOnly || forbidden" data-testid="add-row" @click="onAddRow">+ 添加一行</el-button>
           </div>
         </div>
 
-        <!-- 增补 v2 第 35.2 节：顶部记事本区（与浮窗记事本同一份数据，约 6 行高，可内部滚动） -->
+        <!-- 顶部记事本区（与浮窗记事本同一份数据，约 6 行高，可内部滚动） -->
         <div class="np-block" data-testid="page-notepad">
           <div class="np-head">
             <span class="np-title">记事本</span>
@@ -62,7 +62,7 @@
             <template v-else>数据已是最新</template>
           </span>
           <span class="muted">
-            <template v-if="readOnly">· 访客账号为只读：事项记录只能查看，记事本可编辑</template>
+            <template v-if="readOnly">· 领导账号为只读：事项记录只能查看，记事本可编辑</template>
             <template v-else>· 输入后 0.7 秒自动存盘，失焦立即存盘；直接关闭页面也会尽力保存</template>
           </span>
         </div>
@@ -72,7 +72,7 @@
           还没有事项记录。直接在下面这行空白处填写即可，改动会自动保存；需要更多行点右上角「+ 添加一行」。
         </div>
         <div v-else-if="!rows.length && !loading && !forbidden && readOnly" class="empty-hint-bar">
-          还没有事项记录。访客账号为只读，可查看但不能新增。
+          还没有事项记录。领导账号为只读，可查看但不能新增。
         </div>
 
         <el-table
@@ -177,16 +177,16 @@ import { useAuthStore } from '../stores/auth.js'
 import { useNotepadStore } from '../stores/notepad.js'
 import { TOKEN_KEY } from '../api/http.js'
 
-/** 增补 v2 16.3：防抖 700ms 自动保存 */
+/** 16.3：防抖 700ms 自动保存 */
 const DEBOUNCE_MS = 700
 /** 记事本打字防抖 800ms（与浮窗记事本一致） */
 const NOTEPAD_DEBOUNCE_MS = 800
 
 const auth = useAuthStore()
-/** 增补 v2 第 35.1 节：访客只读（事项记录的增删改），记事本例外，仍可编辑 */
+/** 访客只读（事项记录的增删改），记事本例外，仍可编辑 */
 const readOnly = computed(() => auth.isVisitor)
 
-// ——— 增补 v2 第 35.2 节：顶部记事本区，与浮窗记事本共用 notepad store 的同一份数据 ———
+// ——— 顶部记事本区，与浮窗记事本共用 notepad store 的同一份数据 ———
 const np = useNotepadStore()
 const npContent = computed({
   get: () => np.content,
@@ -349,8 +349,8 @@ function hhmmss(d) {
 
 /** 后端 code:403 统一友好提示（16.1） */
 function friendly(e) {
-  // 增补 v2 第 35.1 节：读放开后 403 只剩「访客写操作被拒」这一种情况
-  if (e && e.code === 403) return '访客账号为只读，仅可使用记事本'
+  // 读放开后 403 只剩「访客写操作被拒」这一种情况
+  if (e && e.code === 403) return '领导账号为只读，仅可使用记事本'
   if (e && e.code === 404) return '记录不存在（可能已被删除）'
   if (e && e.code === 401) return '登录已过期，请重新登录'
   return (e && e.message) || '网络错误'
@@ -638,7 +638,7 @@ onBeforeRouteLeave(async () => {
   margin-top: 14px;
 }
 
-/* 增补 v2 第 35.2 节：顶部记事本区（约 6 行高，超出内部滚动，不占满整屏） */
+/* 顶部记事本区（约 6 行高，超出内部滚动，不占满整屏） */
 .np-block {
   margin: 14px 0 4px;
   padding: 12px 14px 14px;

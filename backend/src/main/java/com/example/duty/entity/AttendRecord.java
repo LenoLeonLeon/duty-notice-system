@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 参会任务统计表的一条会议/任务（增补 v2 §26.2），可跨多天（start_date ~ end_date）。
+ * 参会任务统计表的一条会议/任务，可跨多天（start_date ~ end_date）。
  *
  * <p>{@code type} 只允许 {@code MEETING} / {@code TASK}，手动选。
  * {@code person_name} 是写入时的人员姓名快照，人员名单被删也不影响历史显示。
@@ -50,7 +50,7 @@ public class AttendRecord {
     @Column(name = "content", length = 1000)
     private String content;
 
-    /** 具体时间，自由文本（如「09:00-11:30」），可空（增补 v2 §27.2.6） */
+    /** 具体时间，自由文本（如「09:00-11:30」），可空 */
     @Column(name = "time_text", length = 60)
     private String timeText;
 

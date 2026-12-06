@@ -11,7 +11,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 
 /**
- * 通知置顶（增补 v2 §25.4）：按账号独立，只影响自己看到的列表顺序。
+ * 通知置顶：按账号独立，只影响自己看到的列表顺序。
  */
 @Entity
 @Table(name = "notice_pin",

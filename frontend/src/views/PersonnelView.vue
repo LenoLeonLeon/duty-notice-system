@@ -5,8 +5,8 @@
         <div class="head-left">
           <span class="page-title">人员管理</span>
           <span class="muted">
-            人员信息由中心/管理员维护全部单位，部门/技术组只能维护本单位人员；人员在位状态由两个连与技术组各自填报，中心实时可见
-            <template v-if="isVisitor">；当前账号为访客，全部只读</template>
+            人员信息由中心/管理员维护全部单位，分队/技术组只能维护本单位人员；人员在位状态由两个部门与技术组各自填报，中心实时可见
+            <template v-if="isVisitor">；当前账号为领导，全部只读</template>
           </span>
         </div>
       </div>

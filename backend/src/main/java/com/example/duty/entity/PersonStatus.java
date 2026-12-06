@@ -12,13 +12,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 人员在位状态——增补 v2 §37.3，字段改造按 §38.2。
+ * 人员在位状态——，字段改造按 。
  *
  * <p>填写的只能是记录所属单位的 DEPT 账号（一部/二部/技术组）；中心/管理员/访客只读。
  * 排序与整行配色都以 {@code fill_time} / 新时间字段为准，见 {@code PersonStatusService}。
  *
  * <p>旧字段（{@code state} / {@code change_date} / {@code destination} / {@code expect_back}）
- * 保留但**不再被新逻辑读写**：契约 §38.2 用新字段覆盖了它们的语义，留着只为不破坏存量表结构。
+ * 保留但**不再被新逻辑读写**：契约 用新字段覆盖了它们的语义，留着只为不破坏存量表结构。
  */
 @Entity
 @Table(name = "person_status",
@@ -30,16 +30,16 @@ import java.time.LocalDateTime;
         })
 public class PersonStatus {
 
-    /** 分类（§38.2：由 type_code 推导，不接受用户直接选） */
+    /** 分类（：由 type_code 推导，不接受用户直接选） */
     public static final String IN_PLACE = "IN_PLACE";
     public static final String ABSENT = "ABSENT";
 
-    /** 审核状态（增补 v2 §41.1） */
+    /** 审核状态 */
     public static final String PENDING = "PENDING";
     public static final String APPROVED = "APPROVED";
     public static final String REJECTED = "REJECTED";
 
-    /** 类型码（§38.2 五种） */
+    /** 类型码（五种） */
     public static final String TRIP = "TRIP";
     public static final String SECONDMENT = "SECONDMENT";
     public static final String LEAVE = "LEAVE";
@@ -57,7 +57,7 @@ public class PersonStatus {
     @Column(name = "org_id", nullable = false)
     private Long orgId;
 
-    // ==================== §38.2 新字段 ====================
+    // ==================== 新字段 ====================
 
     /** 人员在外地点 */
     @Column(name = "location", length = 128)
@@ -102,7 +102,7 @@ public class PersonStatus {
     @Column(name = "filled_by")
     private Long filledBy;
 
-    // ==================== §41.1 审核流字段 ====================
+    // ==================== 审核流字段 ====================
 
     /** PENDING（待审核）/ APPROVED（已通过）/ REJECTED（已退回） */
     @Column(name = "review_status", length = 16)
@@ -120,7 +120,7 @@ public class PersonStatus {
     @Column(name = "review_note", length = 255)
     private String reviewNote;
 
-    // ==================== §44.2 归队确认字段 ====================
+    // ==================== 归队确认字段 ====================
 
     /** 归队确认：0=未归队（默认，仍在列表里）/ 1=已归队（默认列表不再显示，保留历史） */
     @Column(name = "backed", nullable = false, columnDefinition = "tinyint(1) default 0")
@@ -140,7 +140,7 @@ public class PersonStatus {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    // ==================== §37.3 旧字段（保留，新逻辑不再读写） ====================
+    // ==================== 旧字段（保留，新逻辑不再读写） ====================
 
     /** 旧状态字段：保留列以免破坏存量表，新逻辑不再读写 */
     @Column(name = "state", length = 16)

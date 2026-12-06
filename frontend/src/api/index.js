@@ -8,7 +8,7 @@ export const authApi = {
 
 /**
  * 列表筛选参数 → axios query（空值/空数组一律不发）。
- * 列表与「跨页全选」的 ids 接口共用同一个函数，保证两边筛选口径完全一致（增补 v2 第 19.1 节）。
+ * 列表与「跨页全选」的 ids 接口共用同一个函数，保证两边筛选口径完全一致。
  */
 function compactQuery(params) {
   const query = {}
@@ -48,13 +48,19 @@ export const noticeApi = {
   list: (params) => http.get('/notices', { params: compactQuery(params) }),
 
   /**
-   * 增补 v2 第 19.1 节：跨页全选用的 id 列表
+   * 跨页全选用的 id 列表
    * GET /api/notices/ids?<与列表相同的筛选参数> → {code:0,data:[id...]}
    */
   ids: (params) => http.get('/notices/ids', { params: compactQuery(params) }),
 
   /** GET /api/notices/{id} */
   detail: (id) => http.get(`/notices/${id}`),
+
+  /**
+   * 通知态势（仅 GUEST，纯读、无副作用）
+   * GET /api/notices/dashboard → {scope,totals,byStatus,byCategory,byUnit,byWorkType,urgent}
+   */
+  dashboard: () => http.get('/notices/dashboard'),
 
   /** PUT /api/notices/{id} 同样体 */
   update: (id, payload) => http.put(`/notices/${id}`, payload),
@@ -70,7 +76,7 @@ export const noticeApi = {
   unitComplete: (id) => http.post(`/notices/${id}/unit-complete`),
   unitUncomplete: (id) => http.post(`/notices/${id}/unit-uncomplete`),
 
-  // ——— 批量操作（增补 v2 第 19.3 节，body 均 {ids:[...]}，逐条容错） ———
+  // ——— 批量操作 ———
   /**
    * 统一返回 {code:0,data:{succeeded:[id...],failed:[{id,reason}]}}
    * 单次上限 200 条，超过由后端返回 code=400（前端原样提示其 message）
@@ -92,7 +98,7 @@ export const noticeApi = {
   /** POST /api/notices/purge {beforeDate:"YYYY-MM-DD"} */
   purge: (beforeDate) => http.post('/notices/purge', { beforeDate }),
 
-  // ——— 回收站（增补 v2 第 18.3 节，仅 HQ/ADMIN） ———
+  // ——— 回收站 ———
 
   /** GET /api/notices/recycle → [{id,title,category,nodeCount,deletedAt,deletedByName}] */
   recycleList: () => http.get('/notices/recycle'),
@@ -103,21 +109,38 @@ export const noticeApi = {
   /** DELETE /api/notices/{id}/purge → 物理删除，不可恢复 */
   purgeOne: (id) => http.delete(`/notices/${id}/purge`),
 
-  // ——— 增补 v2 第 25 节：备注 / 置顶 / 提醒（全部按账号，前端不传 userId） ———
+  // ——— 备注 / 置顶 / 提醒（全部按账号，前端不传 userId） ———
 
   /**
-   * PUT /api/notices/{id}/remark {content}（增补 v2 第 25.2 节）
-   * 只写自己那条；content 为空 = 删除自己那条。(notice,user) 唯一，互不覆盖。
+   * PUT /api/notices/{id}/remark {content}
+   * **已废弃**：把「备注」并入「批注」，前端不再调用本方法（只留接口防外部脚本断链，
+   * 后端内部转调 的同一逻辑）。批注请用 saveAnnotation。
    */
   saveRemark: (id, content) => http.put(`/notices/${id}/remark`, { content }),
 
-  /** POST /api/notices/{id}/pin → 置顶（增补 v2 第 25.4 节，只影响自己） */
+  /**
+   * PUT /api/notices/{id}/annotation {content}
+   * 三种角色共用一个接口，后端按角色分流：
+   *   ADMIN / HQ（中心级）→ 更新 notice.note（≤2000 字）；空内容 = 清空中心级批注
+   *   DEPT / GUEST       → 自己那条 notice_annotation（level / org_id 写入时快照）；空内容 = 删除自己那条
+   * 所有写入都会触发 （打回签收状态 + 挂「有改动」标记），与旧备注行为一致。
+   */
+  saveAnnotation: (id, content) => http.put(`/notices/${id}/annotation`, { content }),
+
+  /**
+   * POST /api/notices/{id}/urge {content}
+   * 催办：**仅领导（GUEST）可写**，可重复催办（每次都新增一条记录，不覆盖），
+   * content 可空、超 200 字由后端截断；不改签收状态、不写改动标记，返回与详情一致的 detailView。
+   */
+  urge: (id, content) => http.post(`/notices/${id}/urge`, { content }),
+
+  /** POST /api/notices/{id}/pin → 置顶 */
   pin: (id) => http.post(`/notices/${id}/pin`),
 
   /** DELETE /api/notices/{id}/pin → 取消置顶 */
   unpin: (id) => http.delete(`/notices/${id}/pin`),
 
-  /** PUT /api/notices/{id}/reminder {remindAt:"yyyy-MM-dd HH:mm"} → 设置/覆盖（增补 v2 第 25.5 节） */
+  /** PUT /api/notices/{id}/reminder {remindAt:"yyyy-MM-dd HH:mm"} → 设置/覆盖 */
   setReminder: (id, remindAt) => http.put(`/notices/${id}/reminder`, { remindAt }),
 
   /** DELETE /api/notices/{id}/reminder → 取消提醒 */
@@ -139,7 +162,7 @@ export const notepadApi = {
   save: (content) => http.put('/notepad', { content }),
 
   /**
-   * GET /api/notepad/export → .txt（UTF-8）二进制流（增补 v2 第 32.2 节）
+   * GET /api/notepad/export → .txt（UTF-8）二进制流
    * 文件名 `记事本-yyyyMMdd.txt`，从 Content-Disposition 的 filename*=UTF-8'' 解；
    * 内容为空时后端回 code=400「记事本为空」——blob 里可能是 JSON 信封，调用方需先用
    * envelopeFromBlob() 嗅探，不能把信封当文本存盘。
@@ -147,7 +170,7 @@ export const notepadApi = {
   exportTxt: () => http.get('/notepad/export', { responseType: 'blob', timeout: 60000 })
 }
 
-// ——— 经常性工作（增补 v2 第 32.3 节，新模块） ———
+// ——— 经常性工作 ———
 // 提示规则由后端算（notifyAt = 约定时间 − 提前量；now >= notifyAt && !done → 置顶 + 标黄），
 // 前端只渲染；后端未就绪时这里如实抛错，页面降级为空列表 + 中文提示，不白屏。
 export const routineTaskApi = {
@@ -155,16 +178,16 @@ export const routineTaskApi = {
    * GET /api/routine-tasks?tab=all|due|done&enabled=1|0|all
    * → {items:[{id,title,content,cycle,period,dueDate,dueTime,dueRule,dueRuleText,dueDateResolved,
    *            notifyAt,notify,lastDoneAt,nextFrom,enabled,done,doneAt,orgName,...}], total, ...}
-   * 契约 §48.3：非 DAILY 记录的 dueDate/dueTime 由后端按 dueRule 相对今天解析，
+   * 契约 ：非 DAILY 记录的 dueDate/dueTime 由后端按 dueRule 相对今天解析，
    * 并额外返回 dueRuleText（如「每周三」）与 dueDateResolved（解析出的具体日期）。
-   * 契约 §49.4：enabled 缺省=只列启用的；显示已停用才传 all。
+   * 契约 ：enabled 缺省=只列启用的；显示已停用才传 all。
    * 排序由后端给（notifyAt asc），前端只做「提示中的兜底置顶 + 停用行排最后」。
    */
   list: (params) => http.get('/routine-tasks', { params: compactQuery(params) }),
 
   /**
    * POST /api/routine-tasks（中心/管理员）
-   * 契约 §48.2：周期 + 规则 + 时间，不再让用户选具体日期
+   * 契约 ：周期 + 规则 + 时间，不再让用户选具体日期
    *   非 DAILY → {title,content,cycle,dueRule,dueTime}（dueRule 必填，如 W3 / M_END / Y_START）
    *   DAILY    → {title,content,cycle,period,dueDate,dueTime}（保留原时段 + 日期口径）
    */
@@ -177,26 +200,26 @@ export const routineTaskApi = {
   remove: (id) => http.delete(`/routine-tasks/${id}`),
 
   /**
-   * POST /api/routine-tasks/{id}/done = **完成本周期**（契约 §49.1/49.2，接收单位或中心）
+   * POST /api/routine-tasks/{id}/done = **完成本周期**（契约 /49.2，接收单位或中心）
    * → 返回更新后的任务：lastDoneAt=now、nextFrom=本周期日期+1、dueDateResolved=下一周期、
    *   notify=false，done 保持 0（不再表示永久结束）。
    */
   done: (id) => http.post(`/routine-tasks/${id}/done`),
 
-  /** POST /api/routine-tasks/{id}/disable → enabled=0（中心、管理员）：停用后不再提示（§49.4） */
+  /** POST /api/routine-tasks/{id}/disable → enabled=0（中心、管理员）：停用后不再提示*/
   disable: (id) => http.post(`/routine-tasks/${id}/disable`),
 
   /** POST /api/routine-tasks/{id}/enable → enabled=1（中心、管理员） */
   enable: (id) => http.post(`/routine-tasks/${id}/enable`),
 
   /**
-   * GET /api/routine-tasks/{id}/logs?limit=5 → 最近完成记录（契约 §49.3）
+   * GET /api/routine-tasks/{id}/logs?limit=5 → 最近完成记录（契约 ）
    * → {taskId,title,limit,total,items:[{id,dueDate,doneAt,doneBy,title}]}（doneAt 倒序）
    */
   logs: (id, limit = 5) => http.get(`/routine-tasks/${id}/logs`, { params: { limit } })
 }
 
-// ——— 事项记录（增补 v2 第 16 节，仅 HQ；按账号隔离：前端不传 userId，后端取登录态） ———
+// ——— 事项记录 ———
 export const itemRecordApi = {
   /** GET /api/item-records → [{id,seq,dateText,item,handler,note,updatedAt}]（按行序升序） */
   list: () => http.get('/item-records'),
@@ -211,7 +234,28 @@ export const itemRecordApi = {
   remove: (id) => http.delete(`/item-records/${id}`)
 }
 
-// ——— 周工作安排（增补 v2 第 24.4 节，仅技术组账号：DEPT 且组织名含「技术组」） ———
+/**
+ * 近期事项：中心/部门/技术组各自梳理的重点事项，仅本单位可见。
+ * 列表默认只回在办（archived=0），切换归档带 archived=1。
+ */
+export const recentItemApi = {
+  /** GET /api/recent-items?archived=0|1|all&keyword=&category=&progress= → {items,total} */
+  list: (params) => http.get('/recent-items', { params: compactQuery(params) }),
+
+  /** POST /api/recent-items {title,category?,itemDate?,content?,keyPoints?,progress?} */
+  create: (payload) => http.post('/recent-items', payload),
+
+  /** PUT /api/recent-items/{id} → 部分字段更新 */
+  update: (id, payload) => http.put(`/recent-items/${id}`, payload),
+
+  /** DELETE /api/recent-items/{id} → 物理删除 */
+  remove: (id) => http.delete(`/recent-items/${id}`),
+
+  /** POST /api/recent-items/{id}/archive {archived: true|false} → 归档 / 取消归档 */
+  setArchived: (id, archived) => http.post(`/recent-items/${id}/archive`, { archived })
+}
+
+// ——— 周工作安排 ———
 // weekEnd 一律用后端返回的值，前端不自己算（只有后端没给时页面才用 weekStart+6 兜底）。
 export const weekPlanApi = {
   /** GET /api/week-plans → [{id, weekStart, weekEnd, itemCount}]，按 weekStart 倒序 */
@@ -227,7 +271,7 @@ export const weekPlanApi = {
   remove: (id) => http.delete(`/week-plans/${id}`),
 
   /**
-   * PUT /api/week-plans/{id}/remark {remark}（增补 v2 第 29.1 节）
+   * PUT /api/week-plans/{id}/remark {remark}
    * 只改备注，不动行数据；空字符串 = 清空。
    */
   updateRemark: (id, remark) => http.put(`/week-plans/${id}/remark`, { remark: remark == null ? '' : remark }),
@@ -241,14 +285,35 @@ export const weekPlanApi = {
   /** DELETE /api/week-plan-items/{itemId} → 删一行 */
   removeItem: (itemId) => http.delete(`/week-plan-items/${itemId}`),
 
+  // ——— 周工作模板（本单位共用一套，只存「星期 × 上下午 + 内容 + 人员」） ———
+
+  /** GET /api/week-plan-templates/mine → {id, orgId, items:[{id,weekday,period,content,person,sortNo}]} */
+  templateMine: () => http.get('/week-plan-templates/mine'),
+
+  /** POST /api/week-plan-templates/items {weekday, period, content, person} → 新增一条，返回该条 */
+  templateAddItem: (body) => http.post('/week-plan-templates/items', body),
+
+  /** PUT /api/week-plan-templates/items/{id} body 同上 → 改一条 */
+  templateUpdateItem: (id, body) => http.put(`/week-plan-templates/items/${id}`, body),
+
+  /** DELETE /api/week-plan-templates/items/{id} → 删一条 */
+  templateRemoveItem: (id) => http.delete(`/week-plan-templates/items/${id}`),
+
   /**
-   * GET /api/week-plans/{id}/export → .xlsx 二进制（增补 v2 第 25.1 节）
+   * POST /api/week-plans/{weekId}/apply-template → 把本单位模板套到该周
+   * 按 weekday 映射到该周对应日期（周一=weekStart … 周日=+6），同日同时段 content 相同的跳过。
+   * 返回 {inserted, skipped, weekId}
+   */
+  applyTemplate: (weekId) => http.post(`/week-plans/${weekId}/apply-template`),
+
+  /**
+   * GET /api/week-plans/{id}/export → .xlsx 二进制
    * 与其它导出同套路：接口要 Authorization: Bearer，必须走 axios + responseType:'blob'，
    * 文件名取 Content-Disposition 的 filename*=UTF-8''（后端给的是中文名）。
    */
   export: (id) => http.get(`/week-plans/${id}/export`, { responseType: 'blob', timeout: 300000 }),
 
-  /** POST /api/week-plans/export {ids:[1,2]} → 一个 xlsx，每周一个 sheet（增补 v2 第 28.2 节） */
+  /** POST /api/week-plans/export {ids:[1,2]} → 一个 xlsx，每周一个 sheet */
   exportSelected: (ids) =>
     http.post('/week-plans/export', { ids }, { responseType: 'blob', timeout: 300000 }),
 
@@ -260,7 +325,7 @@ export const weekPlanApi = {
     http.get('/week-plans/export-range', { params: { from, to }, responseType: 'blob', timeout: 300000 })
 }
 
-// ——— 公共勤务统计（增补 v2 第 25.3 节，共享表：全员可见，改/删仅限本人行） ———
+// ——— 公差勤务统计 ———
 export const dutyStatApi = {
   /** GET /api/duty-stats?keyword=&unit=&dutyType=&sort=&order= → 全部行（含 ownerUserId） */
   list: (params) => http.get('/duty-stats', { params: compactQuery(params) }),
@@ -275,7 +340,7 @@ export const dutyStatApi = {
   remove: (id) => http.delete(`/duty-stats/${id}`)
 }
 
-// ——— 参会任务统计表（增补 v2 第 26 节，技术组专属：DEPT 且组织名含「技术组」） ———
+// ——— 参会任务统计表 ———
 // 数据按组织隔离，前端不传 orgId（后端取登录态）；筛选口径见 26.3。
 export const attendApi = {
   /** GET /api/attend/persons → [{id,name,sortNo}] */
@@ -335,13 +400,37 @@ export const aiConfigApi = {
 
 // ——— 备份 ———
 export const backupApi = {
-  list: () => http.get('/backups'),
+  /**
+   * GET /api/backups/status → 备份运行配置与 mysqldump 探测
+   * {enabled, intervalSeconds, quietStartHour, quietEndHour, inQuietPeriod,
+   *  mysqldumpAvailable, mysqldumpPath, detectMessage}
+   */
+  status: () => http.get('/backups/status'),
+
+  /** GET /api/backups?period=yyyy-MM → 备份记录（不传 period 为最近 30 条，period 为该月全部） */
+  list: (params) => http.get('/backups', { params: compactQuery(params) }),
+
+  /** GET /api/backups/months → [{period, dailyCount, hasMonthly, manualCount, totalBytes, retain, lastBackupAt}] */
+  months: () => http.get('/backups/months'),
+
+  /** POST /api/backups/months/{period}/retain {retain:true|false} → 设置/取消该月留存保护 */
+  setRetain: (period, retain) => http.post(`/backups/months/${period}/retain`, { retain: !!retain }),
+
+  /** DELETE /api/backups/months/{period} → 删除该月目录与对应记录（retain=1 时后端拒绝） */
+  removeMonth: (period) => http.delete(`/backups/months/${period}`),
+
+  /** POST /api/backups/manual → 立即 dump 到 manual-<ts>.sql.gz（不覆盖，永久留存） */
+  manual: () => http.post('/backups/manual'),
+
+  /** POST /api/backups/run → 刷新最新快照 rolling.sql.gz（原语义） */
   run: () => http.post('/backups/run'),
+
+  /** POST /api/backups/yearly → 年度快照（已存在不覆盖） */
   yearly: () => http.post('/backups/yearly')
 }
 
-// ——— 值班日记导出（增补 v2 第 22 节，仅 HQ） ———
-// 与 §10.1 导出同套路：必须走 axios + responseType:'blob'（接口要 Authorization: Bearer），
+// ——— 值班日记导出 ———
+// 与 导出同套路：必须走 axios + responseType:'blob'（接口要 Authorization: Bearer），
 // 再 createObjectURL 触发下载；文件名从 Content-Disposition 解析。
 export const diaryApi = {
   /** GET /api/diary/export → .docx 二进制流（date 可选，指定导出哪一天） */
@@ -349,7 +438,7 @@ export const diaryApi = {
     http.get('/diary/export', { params: date ? { date } : {}, responseType: 'blob', timeout: 300000 })
 }
 
-// ——— 数据导出（增补 v2 第 10.1 节，仅 ADMIN） ———
+// ——— 数据导出 ———
 // 下载必须走 axios + responseType:'blob' 再 createObjectURL：
 // 接口要求 Authorization: Bearer，<a href> 直接跳不会带 token。
 export const exportApi = {
@@ -371,7 +460,7 @@ export const exportApi = {
   ticket: () => http.post('/export/ticket')
 }
 
-// ——— 人员管理（增补 v2 第 37 节，路径严格按 37.4 的接口清单） ———
+// ——— 人员管理 ———
 // 后端尚未实现，页面在每个调用点都做了兜底（404/500/网络不通 → 本地兜底数据 + 横幅提示），
 // 接口就绪后无需改前端即可自动切回真实数据。
 export const personApi = {
@@ -423,14 +512,14 @@ export const personApi = {
 
 export const personStatusApi = {
   /**
-   * GET /api/person-status?orgId=&category=&types=&from=&to=&keyword=&backed=&phase=（增补 v2 §38.3 / §50.1）
+   * GET /api/person-status?orgId=&category=&types=&from=&to=&keyword=&backed=&phase=
    * phase=active（默认，现在有变动）| upcoming（未到时间）| all（不按相位过滤）；
    * 与 backed / reviewStatus / category 等筛选可叠加。接口忽略该参数时前端自动退化为本地分档。
    */
   list: (params) => http.get('/person-status', { params: compactQuery(params) }),
 
   /**
-   * GET /api/person-status/rate?orgId=&date=yyyy-MM-dd → 在位率统计（增补 v2 §43.2）
+   * GET /api/person-status/rate?orgId=&date=yyyy-MM-dd → 在位率统计
    * → {date, total:{total,inPlace,rate}, officer:{...}, soldier:{...}}
    * rate 为一位小数百分比（后端 HALF_UP），total=0 时 0.0。
    */
@@ -442,35 +531,35 @@ export const personStatusApi = {
 
   remove: (id) => http.delete(`/person-status/${id}`),
 
-  /** POST /api/person-status/{id}/approve → APPROVED（仅中心/管理员，增补 v2 §41.1） */
+  /** POST /api/person-status/{id}/approve → APPROVED（仅中心/管理员，） */
   approve: (id) => http.post(`/person-status/${id}/approve`),
 
-  /** POST /api/person-status/{id}/reject body {note} → REJECTED + 退回原因（note 必填，§41.1） */
+  /** POST /api/person-status/{id}/reject body {note} → REJECTED + 退回原因（note 必填，） */
   reject: (id, note) => http.post(`/person-status/${id}/reject`, { note }),
 
   /**
-   * POST /api/person-status/{id}/back → 归队确认（§44.3）
+   * POST /api/person-status/{id}/back → 归队确认
    * backed=1、backed_at=now、backed_by=当前账号；该记录随即从默认列表消失。
    */
   back: (id) => http.post(`/person-status/${id}/back`),
 
-  /** POST /api/person-status/{id}/unback → 撤销归队（§45.1）；未归队的记录后端回 409。 */
+  /** POST /api/person-status/{id}/unback → 撤销归队；未归队的记录后端回 409。 */
   unback: (id) => http.post(`/person-status/${id}/unback`),
 
   /**
-   * GET /api/person-status/backed?days=30&orgId= → 最近归队记录（§45.2）
+   * GET /api/person-status/backed?days=30&orgId= → 最近归队记录
    * → {days, since, total, items:[{id,personName,position,typeText,location,
    *    leaveTime,returnTime,backedAt,backedByName,orgName}]}，按 backedAt 倒序。
    */
   backed: (params) => http.get('/person-status/backed', { params: compactQuery(params) }),
 
   /**
-   * GET /api/person-status/yearly?year=&orgId= → 全年状态统计（§45.3）
+   * GET /api/person-status/yearly?year=&orgId= → 全年状态统计
    * → {year, summary:{records,persons,totalDays}, byType:[], byPersonType:[], byPerson:[{...,detail:[]}]}
    */
   yearly: (params) => http.get('/person-status/yearly', { params: compactQuery(params) }),
 
-  /** GET /api/person-status/yearly/export?year=&orgId= → .xlsx 两个 sheet（§45.4） */
+  /** GET /api/person-status/yearly/export?year=&orgId= → .xlsx 两个 sheet*/
   yearlyExport: (params) =>
     http.get('/person-status/yearly/export', {
       params: compactQuery(params),
@@ -478,7 +567,7 @@ export const personStatusApi = {
       timeout: 300000
     }),
 
-  /** GET /api/person-status/export → .xlsx（表头与导入一致，增补 v2 §38.5） */
+  /** GET /api/person-status/export → .xlsx（表头与导入一致，） */
   export: (params) =>
     http.get('/person-status/export', { params: compactQuery(params), responseType: 'blob', timeout: 300000 }),
 

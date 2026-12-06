@@ -12,7 +12,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 
 /**
- * 人员名册的列定义——增补 v2 §37.2。
+ * 人员名册的列定义——。
  *
  * <p>只存**自定义列**（{@code is_custom=1}）：固定列由 {@code PersonService} 里的常量定义
  * （契约 37.2 明列「固定列」，不可增删改列名），不落库，避免启动期播种与迁移风险。

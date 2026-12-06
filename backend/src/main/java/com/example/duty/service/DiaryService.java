@@ -34,23 +34,23 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 值班日记导出（增补 v2 §22）。
+ * 值班日记导出。
  *
- * <p>三章口径全部按 §22.3 落地，绝不自创：
+ * <p>三章口径全部按 落地，绝不自创：
  * <ul>
  *   <li>一、已完成工作：整条 complete=1 且 completed_at 落在今天，只输出标题（节点完成不算）</li>
- *   <li>二、待完成工作：<b>notice_date = 今天</b> 且 complete=0（增补 v2 §24.1 覆盖 §22.3 的 created_at 口径）</li>
+ *   <li>二、待完成工作：<b>notice_date = 今天</b> 且 complete=0</li>
  *   <li>三、长期工作：<b>notice_date 早于今天</b> 且 complete=0（同上）</li>
  * </ul>
- * 所有查询都带 deleted=0；分组固定 安全生产 / 宣传文化 / 物资保障 / 其他；空分类不出小标题，空章节出占位行。
+ * 所有查询都带 deleted=0；分组固定 军事 / 政工 / 后勤 / 其他；空分类不出小标题，空章节出占位行。
  */
 @Service
 public class DiaryService {
 
     private static final Logger log = LoggerFactory.getLogger(DiaryService.class);
 
-    /** 业务口固定顺序（§22.3） */
-    private static final List<String> CATEGORY_ORDER = List.of("安全生产", "宣传文化", "物资保障", "其他");
+    /** 业务口固定顺序*/
+    private static final List<String> CATEGORY_ORDER = List.of("军事", "政工", "后勤", "其他");
     /** 未分类/脏数据归到「其他」，保证不丢数据 */
     private static final String FALLBACK_CATEGORY = "其他";
 
@@ -64,7 +64,7 @@ public class DiaryService {
     private static final int SIZE_CATEGORY = 14;
     private static final int SIZE_BODY = 12;
 
-    /** 正文中文字体（§22.4：仿宋_GB2312 / 宋体）；标题用宋体，字体不超出契约点名的两种 */
+    /** 正文中文字体（：仿宋_GB2312 / 宋体）；标题用宋体，字体不超出契约点名的两种 */
     private static final String FONT_BODY = "仿宋_GB2312";
     private static final String FONT_HEADING = "宋体";
 
@@ -72,7 +72,7 @@ public class DiaryService {
     private static final String NONE_WITHIN_GROUP = "无";
     private static final String META_SEP = "  ｜";
 
-    /** 带圈序号起点 ①（U+2460），①…⑳ 连续 20 个码位（增补 v2 §29.3） */
+    /** 带圈序号起点 ①（U+2460），①…⑳ 连续 20 个码位 */
     private static final char CIRCLED_ONE = '\u2460';
     private static final int CIRCLED_MAX = 20;
 
@@ -101,7 +101,7 @@ public class DiaryService {
 
     // ==================== 取数 ====================
 
-    /** 按 §22.3 口径取出今天这一篇日记的数据。 */
+    /** 按 口径取出今天这一篇日记的数据。 */
     public Diary load() {
         LocalDate today = LocalDate.now();
         LocalDateTime from = today.atStartOfDay();
@@ -109,11 +109,11 @@ public class DiaryService {
         LocalDateTime to = today.plusDays(1).atStartOfDay();
 
         List<Notice> completed = noticeRepo.findCompletedBetween(from, to);
-        // 二/三章按通知日期（notice_date）判定，§24.1 覆盖 §22.3 的 created_at 口径
+        // 二/三章按通知日期（notice_date）判定，覆盖 的 created_at 口径
         List<Notice> pending = noticeRepo.findUnfinishedByNoticeDate(today);
         List<Notice> longTerm = noticeRepo.findUnfinishedBeforeNoticeDate(today);
 
-        // 增补 v2 §25.7：PRIVATE（部门/技术组录入，仅录入人可见）不进中心级值班日记
+        // PRIVATE（分队/技术组录入，仅录入人可见）不进中心级值班日记
         completed = new ArrayList<>(completed.stream().filter(n -> !n.isPrivateScope()).toList());
         pending = new ArrayList<>(pending.stream().filter(n -> !n.isPrivateScope()).toList());
         longTerm = new ArrayList<>(longTerm.stream().filter(n -> !n.isPrivateScope()).toList());
@@ -187,7 +187,7 @@ public class DiaryService {
         return c != 0 ? c : Long.compare(b.notice().getId(), a.notice().getId());
     }
 
-    /** 「最近节点」沿用 §18 的既有口径：第一个未完成节点；全部完成则取最后一个节点。 */
+    /** 「最近节点」沿用 的既有口径：第一个未完成节点；全部完成则取最后一个节点。 */
     private static LocalDateTime activeNodeTime(List<NoticeNode> nodes) {
         if (nodes == null || nodes.isEmpty()) {
             return null;
@@ -221,11 +221,11 @@ public class DiaryService {
         return out;
     }
 
-    // ==================== 今日统计（增补 v2 §28.4） ====================
+    // ==================== 今日统计 ====================
 
     /**
      * 今日统计：{@code entered / completedTotal / completedToday / completedPrev / received /
-     * byCategory{安全生产|宣传文化|物资保障|其他:{entered,completed}}}。
+     * byCategory{军事|政工|后勤|其他:{entered,completed}}}。
      *
      * <p>统计口径与列表完全一致：排除软删除、{@code PRIVATE} 仅创建者可见、
      * {@code DEPT} 只看接收单位含本单位的通知（{@code HQ}/{@code ADMIN} 不做接收单位过滤）。
@@ -234,7 +234,7 @@ public class DiaryService {
     public Map<String, Object> summary(LocalDate day) {
         AuthContext.CurrentUser u = AuthContext.require();
         LocalDate d = day == null ? LocalDate.now() : day;
-        // 中心/管理员：不按接收单位过滤（0）；部门：本单位；部门未绑单位：-1（必然空）
+        // 中心/管理员：不按接收单位过滤（0）；分队：本单位；分队未绑单位：-1（必然空）
         long orgFilter = 0L;
         if (u.isUnit()) {
             orgFilter = u.orgId() == null ? -1L : u.orgId();
@@ -277,11 +277,11 @@ public class DiaryService {
         out.put("completedTotal", completedTotal);
         out.put("completedToday", completedToday);
         out.put("completedPrev", completedPrev);
-        // 口径 = 当日录入数，单独列出便于阅读（§28.4）
+        // 口径 = 当日录入数，单独列出便于阅读
         out.put("received", entered);
         out.put("byCategory", byCategory);
 
-        // 完结率口径（增补 v2 §29.3）：累计已完成 / 累计接收，截至当日、含当日；
+        // 完结率口径：累计已完成 / 累计接收，截至当日、含当日；
         // 分母为 0 时 completionRate = null（文档里写「暂无数据」）。
         long cumEntered = noticeRepo.countCumulativeEntered(d, u.userId(), orgFilter);
         long cumCompleted = noticeRepo.countCumulativeCompleted(d, d.plusDays(1).atStartOfDay(),
@@ -296,7 +296,7 @@ public class DiaryService {
     }
 
     /**
-     * 完结率（§29.3）：{@code 累计已完成 / 累计接收}，一位小数、四舍五入；分母 0 返回 null。
+     * 完结率：{@code 累计已完成 / 累计接收}，一位小数、四舍五入；分母 0 返回 null。
      */
     static Double completionRate(long completed, long entered) {
         if (entered <= 0) {
@@ -318,9 +318,9 @@ public class DiaryService {
     }
 
     /**
-     * 今日统计（增补 v2 §29.3）：<b>不输出表格</b>，改写成一段中文描述。
+     * 今日统计：<b>不输出表格</b>，改写成一段中文描述。
      * <p>格式固定，数字口径全部来自 {@link #summary(LocalDate)}，与列表一致：
-     * <pre>今日共接收通知 5 件，其中安全生产 1 件、宣传文化 1 件、物资保障 3 件、其他 0 件；
+     * <pre>今日共接收通知 5 件，其中军事 1 件、政工 1 件、后勤 3 件、其他 0 件；
      * 当日完成 2 件（其中当日工作 1 件、前期工作 1 件）。
      * 截至今日累计接收通知 45 件，已完成 12 件，通知完结率 26.7%。</pre>
      */
@@ -329,7 +329,7 @@ public class DiaryService {
         addPlain(doc, summaryText(summary), SIZE_BODY, false, ParagraphAlignment.LEFT, true);
     }
 
-    /** 把统计数字拼成那一段话（§29.3 规定的句式与口径）。 */
+    /** 把统计数字拼成那一段话（规定的句式与口径）。 */
     static String summaryText(Map<String, Object> summary) {
         @SuppressWarnings("unchecked")
         Map<String, Map<String, Object>> byCategory =
@@ -372,7 +372,7 @@ public class DiaryService {
                     ParagraphAlignment.LEFT, false);
             addPlain(doc, SEPARATOR, SIZE_BODY, false, ParagraphAlignment.LEFT, false);
 
-            // 增补 v2 §29.3：统计改成一段中文描述（不再输出表格）
+            // 统计改成一段中文描述（不再输出表格）
             writeSummaryParagraph(doc, summary(diary.day()));
             addPlain(doc, SEPARATOR, SIZE_BODY, false, ParagraphAlignment.LEFT, false);
 
@@ -392,7 +392,7 @@ public class DiaryService {
     /**
      * 写一个章节。
      *
-     * <p>增补 v2 §29.3：章节内所有条目统一加带圈序号，序号在<b>整章</b>内连续
+     * <p>章节内所有条目统一加带圈序号，序号在<b>整章</b>内连续
      * （跨业务口继续累加，不按小标题重排）。
      *
      * @param titleOnly true = 只输出标题（已完成章节）
@@ -419,7 +419,7 @@ public class DiaryService {
         }
     }
 
-    /** 带圈序号（§29.3）：1…20 → ①…⑳，超过 20 退回 {@code (21)} 纯文本兜底。 */
+    /** 带圈序号：1…20 → ①…⑳，超过 20 退回 {@code (21)} 纯文本兜底。 */
     static String entryNo(int no) {
         if (no >= 1 && no <= CIRCLED_MAX) {
             return String.valueOf((char) (CIRCLED_ONE + no - 1));

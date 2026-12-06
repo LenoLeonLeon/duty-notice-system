@@ -2,7 +2,7 @@
   <div class="rate-bar" data-testid="inplace-rate-bar">
     <div v-if="loading" class="rate-line rate-muted" data-testid="rate-loading">统计中…</div>
 
-    <!-- 接口未就绪 / 失败：只影响这一条，不挡表格（§43.2 兜底要求） -->
+    <!-- 接口未就绪 / 失败：只影响这一条，不挡表格（兜底要求） -->
     <div v-else-if="error" class="rate-line rate-error" data-testid="rate-error">
       <span class="rate-error-text">统计数据暂不可用</span>
       <el-button link type="primary" class="rate-retry" data-testid="rate-retry" @click="load">重试</el-button>
@@ -25,7 +25,7 @@
 
 <script setup>
 /**
- * 在位率统计条（增补 v2 §43.2/§43.3）。
+ * 在位率统计条。
  *
  * 两个 Tab（人员信息 / 人员在位状态）共用同一条：数据全部来自后端
  * `GET /api/person-status/rate?orgId=&date=`，前端不做第二套口径推算。
@@ -55,7 +55,7 @@ const loading = ref(false)
 const error = ref('')
 const data = ref(null)
 
-/** 百分比固定一位小数：与后端 rate 精度一致（§43.2 HALF_UP 一位） */
+/** 百分比固定一位小数：与后端 rate 精度一致（HALF_UP 一位） */
 function rateText(v) {
   const n = Number(v)
   if (!Number.isFinite(n)) return '0.0'
@@ -76,12 +76,12 @@ const groups = computed(() => {
   const soldier = groupOf(d.soldier)
   return [
     { key: 'total', label: '在位率', ...total },
-    { key: 'officer', label: '管理人员', ...officer },
-    { key: 'soldier', label: '基层员工', ...soldier }
+    { key: 'officer', label: '干部', ...officer },
+    { key: 'soldier', label: '战士', ...soldier }
   ]
 })
 
-/** total=0 时显示「暂无人员数据」（§43.3） */
+/** total=0 时显示「暂无人员数据」*/
 const empty = computed(() => {
   if (!data.value) return true
   return groupOf(data.value.total).total === 0

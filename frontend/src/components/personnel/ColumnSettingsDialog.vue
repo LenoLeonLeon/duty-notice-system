@@ -32,7 +32,7 @@
           <span v-else-if="col.isCustom" class="cs-badge">自定义</span>
           <span v-if="isPinned(col)" class="cs-pin">固定最前</span>
         </el-checkbox>
-        <!-- §47.3 列排序：调整后界面列顺序与导出列顺序同步变化，按账号记忆 -->
+        <!-- 列排序：调整后界面列顺序与导出列顺序同步变化，按账号记忆 -->
         <span class="cs-order">
           <el-button
             size="small"

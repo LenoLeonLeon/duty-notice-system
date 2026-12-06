@@ -6,13 +6,18 @@ import com.example.duty.common.Json;
 import com.example.duty.entity.Org;
 import com.example.duty.entity.WeekPlan;
 import com.example.duty.entity.WeekPlanItem;
+import com.example.duty.entity.WeekPlanTemplate;
+import com.example.duty.entity.WeekPlanTemplateItem;
 import com.example.duty.repo.OrgRepository;
 import com.example.duty.repo.WeekPlanItemRepository;
 import com.example.duty.repo.WeekPlanRepository;
+import com.example.duty.repo.WeekPlanTemplateItemRepository;
+import com.example.duty.repo.WeekPlanTemplateRepository;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +31,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,10 +40,10 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 周工作安排（增补 v2 §24.4 / §25.1）。
+ * 周工作安排。
  *
  * <p><b>权限</b>：{@code HQ}（中心）与 {@code DEPT}（一部/二部/技术组）都能用，
- * ADMIN 保持 403（§25.1 开放范围）。
+ * ADMIN 保持 403（开放范围）。
  * <p><b>归属</b>：只能操作自己账号名下的周与其行，越权一律 404。
  * <p><b>排序</b>：items 按 work_date 升序 → 上午在下午之前 → sort_no 升序。
  * <p><b>标题</b>：一律带年份（同年 {@code 2026年11月9日-11月15日}，
@@ -53,9 +59,9 @@ public class WeekPlanService {
     private static final int WEEK_DAYS = 6;
     private static final int CONTENT_MAX = 500;
     private static final int PERSON_MAX = 100;
-    /** 整周备注上限（§29.1：varchar(2000)） */
+    /** 整周备注上限（：varchar(2000)） */
     private static final int REMARK_MAX = 2000;
-    /** 表头（§25.1：日期/星期 ｜ 时间 ｜ 主要内容 ｜ 人员） */
+    /** 表头（：日期/星期 ｜ 时间 ｜ 主要内容 ｜ 人员） */
     private static final String[] EXPORT_HEADERS = {"日期/星期", "时间", "主要内容", "人员"};
     private static final String[] WEEKDAY_CN = {"周一", "周二", "周三", "周四", "周五", "周六", "周日"};
 
@@ -76,14 +82,27 @@ public class WeekPlanService {
             .thenComparing(WeekPlanItem::getSortNo, Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(WeekPlanItem::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
+    /** 模板条目排序：周一→周日 → 上午在下午之前 → sort_no → id */
+    private static final Comparator<WeekPlanTemplateItem> TEMPLATE_ITEM_ORDER = Comparator
+            .comparing(WeekPlanTemplateItem::getWeekday, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(WeekPlanTemplateItem::getPeriod, Comparator.nullsLast(PERIOD_ORDER))
+            .thenComparing(WeekPlanTemplateItem::getSortNo, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(WeekPlanTemplateItem::getId, Comparator.nullsLast(Comparator.naturalOrder()));
+
     private final WeekPlanRepository planRepo;
     private final WeekPlanItemRepository itemRepo;
+    private final WeekPlanTemplateRepository templateRepo;
+    private final WeekPlanTemplateItemRepository templateItemRepo;
     private final OrgRepository orgRepo;
 
     public WeekPlanService(WeekPlanRepository planRepo, WeekPlanItemRepository itemRepo,
+                           WeekPlanTemplateRepository templateRepo,
+                           WeekPlanTemplateItemRepository templateItemRepo,
                            OrgRepository orgRepo) {
         this.planRepo = planRepo;
         this.itemRepo = itemRepo;
+        this.templateRepo = templateRepo;
+        this.templateItemRepo = templateItemRepo;
         this.orgRepo = orgRepo;
     }
 
@@ -91,14 +110,14 @@ public class WeekPlanService {
 
     /**
      * 周工作安排开放给 {@code HQ} 与 {@code DEPT}（中心、一部、二部、技术组），
-     * 管理员保持 403（增补 v2 §25.1）。数据仍按 {@code owner_user_id} 隔离。
+     * 管理员保持 403。数据仍按 {@code owner_user_id} 隔离。
      */
     private AuthContext.CurrentUser requireTechRoom() {
         AuthContext.CurrentUser u = AuthContext.require();
         if (u.isAdmin()) {
             throw new BizException(BizException.FORBIDDEN, "管理员不能使用周工作安排");
         }
-        if (!u.isHq() && !u.isUnit() && !u.isVisitor()) {
+        if (!u.isCamp() && !u.isUnit() && !u.isVisitor()) {
             throw new BizException(BizException.FORBIDDEN, "当前账号不能使用周工作安排");
         }
         if (u.orgId() == null) {
@@ -183,7 +202,7 @@ public class WeekPlanService {
     }
 
     /**
-     * PUT /api/week-plans/{id}/remark（增补 v2 §29.1）：只改整周备注，不动行数据。
+     * PUT /api/week-plans/{id}/remark：只改整周备注，不动行数据。
      *
      * <p>空串/纯空白 = 清空（落库 NULL，接口返回 {@code remark=null}）。
      * 权限与归属沿用周工作安排：非本人周一律 404。
@@ -205,7 +224,7 @@ public class WeekPlanService {
     /**
      * POST /api/week-plans/{id}/items：加一行。
      *
-     * <p><b>增补 v2 §28.1 缺陷修复</b>：返回**新建行本身**（{@code id / planId / sortNo /
+     * <p><b>缺陷修复</b>：返回**新建行本身**（{@code id / planId / sortNo /
      * workDate / period / content / person}），不再返回整周详情。此前返回 {@code detail(planId)}，
      * 其 {@code data.id} 是**周的 id**，前端把它写成 {@code row.id} 后：
      * 该 id 无对应行 → PUT 404，内容从未入库（数据消失）；恰好命中别的周的行 → 改到别人那条（串行）。
@@ -244,6 +263,248 @@ public class WeekPlanService {
         itemRepo.delete(item);
         planRepo.findById(planId).ifPresent(this::touch);
         return detail(planId);
+    }
+
+    // ==================== 模板 ====================
+
+    /** GET /api/week-plan-templates/mine：本单位的模板；没有就自动建一条空的（幂等）。 */
+    @Transactional
+    public Map<String, Object> template() {
+        AuthContext.CurrentUser u = requireTechRoom();
+        return templateView(ownTemplate(u));
+    }
+
+    /** POST /api/week-plan-templates/items：给本单位模板加一条，返回该条。 */
+    @Transactional
+    public Map<String, Object> addTemplateItem(Map<String, Object> body) {
+        AuthContext.CurrentUser u = requireTechRoom();
+        WeekPlanTemplate tpl = ownTemplate(u);
+        WeekPlanTemplateItem item = new WeekPlanTemplateItem();
+        item.setTemplateId(tpl.getId());
+        applyTemplateItem(item, body);
+        templateItemRepo.save(item);
+        touchTemplate(tpl);
+        log.info("账号 {} 新增周计划模板条目 #{}（周{} {} {}）", u.username(), item.getId(),
+                item.getWeekday(), item.getPeriod(), item.getContent());
+        return templateItemView(item);
+    }
+
+    /** PUT /api/week-plan-templates/items/{id}：改一条（只改传入的字段），返回该条。 */
+    @Transactional
+    public Map<String, Object> updateTemplateItem(Long itemId, Map<String, Object> body) {
+        AuthContext.CurrentUser u = requireTechRoom();
+        WeekPlanTemplateItem item = mustGetOwnTemplateItem(itemId, ownTemplate(u));
+        applyTemplateItem(item, body);
+        templateItemRepo.save(item);
+        templateRepo.findById(item.getTemplateId()).ifPresent(this::touchTemplate);
+        return templateItemView(item);
+    }
+
+    /** DELETE /api/week-plan-templates/items/{id}：删一条，返回删除后的模板。 */
+    @Transactional
+    public Map<String, Object> deleteTemplateItem(Long itemId) {
+        AuthContext.CurrentUser u = requireTechRoom();
+        WeekPlanTemplate tpl = ownTemplate(u);
+        WeekPlanTemplateItem item = mustGetOwnTemplateItem(itemId, tpl);
+        templateItemRepo.delete(item);
+        touchTemplate(tpl);
+        log.info("账号 {} 删除周计划模板条目 #{}（周{} {} {}）", u.username(), itemId,
+                item.getWeekday(), item.getPeriod(), item.getContent());
+        return templateView(tpl);
+    }
+
+    /**
+     * POST /api/week-plans/{id}/apply-template：把本单位模板套到该周。
+     *
+     * <p><b>日期映射</b>：模板 {@code weekday} 1..7 → {@code weekStart + (weekday-1)} 天
+     * （周一 = weekStart，周二 = +1 … 周日 = +6），{@code period} 原样使用。
+     * <p><b>去重</b>：同一天同一时段内若已存在 {@code content} 完全相同的条目则跳过；
+     * 本次循环里刚插入的行同样计入，因此连点两次第二次 {@code inserted=0}。
+     * <p><b>排序</b>：{@code sort_no} 接着该格（日期 × 时段）现有最大值往后排。
+     */
+    @Transactional
+    public Map<String, Object> applyTemplate(Long planId) {
+        AuthContext.CurrentUser u = requireTechRoom();
+        WeekPlan plan = mustGetOwn(planId, u);
+        WeekPlanTemplate tpl = ownTemplate(u);
+        List<WeekPlanTemplateItem> tplItems = new ArrayList<>(templateItemRepo.findByTemplateId(tpl.getId()));
+        tplItems.sort(TEMPLATE_ITEM_ORDER);
+        // 该周现有条目：按「日期|时段」归组，记已占用的 content 与该格当前最大 sort_no
+        Map<String, Set<String>> seen = new HashMap<>();
+        Map<String, Integer> maxSort = new HashMap<>();
+        for (WeekPlanItem e : itemRepo.findByPlanId(plan.getId())) {
+            if (e.getWorkDate() == null || e.getPeriod() == null) {
+                continue;
+            }
+            String cell = cellKey(e.getWorkDate(), e.getPeriod());
+            seen.computeIfAbsent(cell, k -> new HashSet<>()).add(contentKey(e.getContent()));
+            if (e.getSortNo() != null) {
+                maxSort.merge(cell, e.getSortNo(), Math::max);
+            }
+        }
+        int inserted = 0;
+        int skipped = 0;
+        for (WeekPlanTemplateItem t : tplItems) {
+            Integer weekday = t.getWeekday();
+            String content = contentKey(t.getContent());
+            if (weekday == null || weekday < 1 || weekday > 7 || content.isEmpty()) {
+                // 库里若有残缺数据（weekday 越界 / 内容为空）不落库，计入 skipped
+                skipped++;
+                continue;
+            }
+            LocalDate day = plan.getWeekStart().plusDays(weekday - 1L);
+            String period = t.getPeriod() == null ? PERIOD_AM : t.getPeriod();
+            String cell = cellKey(day, period);
+            if (!seen.computeIfAbsent(cell, k -> new HashSet<>()).add(content)) {
+                skipped++;
+                continue;
+            }
+            WeekPlanItem item = new WeekPlanItem();
+            item.setPlanId(plan.getId());
+            item.setWorkDate(day);
+            item.setPeriod(period);
+            item.setContent(content);
+            item.setPerson(t.getPerson());
+            item.setSortNo(maxSort.merge(cell, 1, Integer::sum));
+            itemRepo.save(item);
+            inserted++;
+        }
+        if (inserted > 0) {
+            touch(plan);
+        }
+        log.info("账号 {} 套用周计划模板 #{} 到周 #{}：插入 {} 条，跳过 {} 条",
+                u.username(), tpl.getId(), plan.getId(), inserted, skipped);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("inserted", inserted);
+        data.put("skipped", skipped);
+        data.put("weekId", plan.getId());
+        return data;
+    }
+
+    /** 本单位模板；没有就建一条空的。 */
+    private WeekPlanTemplate ownTemplate(AuthContext.CurrentUser u) {
+        Long orgId = u.orgId();
+        return templateRepo.findByOrgId(orgId).orElseGet(() -> createTemplate(orgId));
+    }
+
+    /**
+     * 建空模板。并发下两个请求可能同时「先查再建」，由 {@code org_id} 唯一约束兜底：
+     * 落库失败的那个直接 409 让前端重试（重试时第一条已存在，走「先查」分支），
+     * 绝不建出两条。
+     */
+    private WeekPlanTemplate createTemplate(Long orgId) {
+        WeekPlanTemplate tpl = new WeekPlanTemplate();
+        tpl.setOrgId(orgId);
+        tpl.setCreatedAt(LocalDateTime.now());
+        tpl.setUpdatedAt(tpl.getCreatedAt());
+        try {
+            return templateRepo.saveAndFlush(tpl);
+        } catch (DataIntegrityViolationException e) {
+            log.warn("单位 {} 的周计划模板并发创建冲突（org_id 唯一约束），要求重试", orgId);
+            throw new BizException(BizException.CONFLICT, "模板正在被并发创建，请重试");
+        }
+    }
+
+    /** 条目必须属于本单位模板；否则按「不存在」处理（404），不泄露是否存在。 */
+    private WeekPlanTemplateItem mustGetOwnTemplateItem(Long itemId, WeekPlanTemplate tpl) {
+        return templateItemRepo.findByIdAndTemplateId(itemId, tpl.getId())
+                .orElseThrow(() -> new BizException(BizException.NOT_FOUND, "模板条目不存在：" + itemId));
+    }
+
+    private void touchTemplate(WeekPlanTemplate tpl) {
+        tpl.setUpdatedAt(LocalDateTime.now());
+        templateRepo.save(tpl);
+    }
+
+    /** 模板条目字段读取与校验（新增/修改共用，只覆盖 body 里出现的字段）。 */
+    private void applyTemplateItem(WeekPlanTemplateItem item, Map<String, Object> body) {
+        Map<String, Object> form = body == null ? Map.of() : body;
+        if (item.getId() == null || form.containsKey("weekday")) {
+            Integer weekday = Json.integer(form, "weekday");
+            if (weekday == null) {
+                throw new BizException(BizException.BAD_REQUEST,
+                        "星期（weekday）不能为空，取值 1-7（1=周一 … 7=周日）");
+            }
+            if (weekday < 1 || weekday > 7) {
+                throw new BizException(BizException.BAD_REQUEST,
+                        "星期（weekday）只能是 1-7（1=周一 … 7=周日），实际为：" + weekday);
+            }
+            item.setWeekday(weekday);
+        }
+        if (item.getId() == null || form.containsKey("period")) {
+            item.setPeriod(parsePeriod(Json.str(form, "period")));
+        }
+        if (item.getId() == null || form.containsKey("content")) {
+            String content = contentKey(Json.str(form, "content"));
+            if (content.isEmpty()) {
+                throw new BizException(BizException.BAD_REQUEST, "内容（content）不能为空");
+            }
+            if (content.length() > CONTENT_MAX) {
+                throw new BizException(BizException.BAD_REQUEST,
+                        "内容（content）最多 " + CONTENT_MAX + " 字，实际 " + content.length() + " 字");
+            }
+            item.setContent(content);
+        }
+        if (item.getId() == null || form.containsKey("person")) {
+            item.setPerson(clip(Json.str(form, "person"), PERSON_MAX));
+        }
+        if (form.containsKey("sortNo") || form.containsKey("sort_no")) {
+            item.setSortNo(Json.integer(form, "sortNo", "sort_no"));
+        } else if (item.getSortNo() == null) {
+            item.setSortNo(nextTemplateSortNo(item));
+        }
+    }
+
+    /** 同一模板、同一天同一时段内的排序号：追加到末尾。 */
+    private int nextTemplateSortNo(WeekPlanTemplateItem item) {
+        if (item.getTemplateId() == null) {
+            return 1;
+        }
+        int max = 0;
+        for (WeekPlanTemplateItem other : templateItemRepo.findByTemplateId(item.getTemplateId())) {
+            if (Objects.equals(other.getWeekday(), item.getWeekday())
+                    && Objects.equals(other.getPeriod(), item.getPeriod())
+                    && !Objects.equals(other.getId(), item.getId())
+                    && other.getSortNo() != null) {
+                max = Math.max(max, other.getSortNo());
+            }
+        }
+        return max + 1;
+    }
+
+    /** 去重/排序分格键：一天一个时段一格。 */
+    private static String cellKey(LocalDate day, String period) {
+        return day + "|" + period;
+    }
+
+    /** 去重口径：content 完全一致（trim 后比较，尾随空格不算区别）。 */
+    private static String contentKey(String content) {
+        return content == null ? "" : content.trim();
+    }
+
+    private Map<String, Object> templateView(WeekPlanTemplate tpl) {
+        List<WeekPlanTemplateItem> items = new ArrayList<>(templateItemRepo.findByTemplateId(tpl.getId()));
+        items.sort(TEMPLATE_ITEM_ORDER);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", tpl.getId());
+        m.put("orgId", tpl.getOrgId());
+        List<Map<String, Object>> rows = new ArrayList<>(items.size());
+        for (WeekPlanTemplateItem item : items) {
+            rows.add(templateItemView(item));
+        }
+        m.put("items", rows);
+        return m;
+    }
+
+    private Map<String, Object> templateItemView(WeekPlanTemplateItem item) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", item.getId());
+        m.put("weekday", item.getWeekday());
+        m.put("period", item.getPeriod());
+        m.put("content", item.getContent());
+        m.put("person", item.getPerson());
+        m.put("sortNo", item.getSortNo());
+        return m;
     }
 
     // ==================== 内部 ====================
@@ -359,13 +620,13 @@ public class WeekPlanService {
         m.put("title", weekTitle == null ? "周工作安排" : weekTitle + " 周工作安排");
         m.put("orgName", orgName);
         m.put("itemCount", itemCount);
-        // 每周备注（增补 v2 §29.1）：list 与 detail 都要返回，无备注为 null
+        // 每周备注：list 与 detail 都要返回，无备注为 null
         m.put("remark", p.getRemark());
         return m;
     }
 
     /**
-     * 带年份的周标题（§25.1）。
+     * 带年份的周标题。
      * <p>同年：{@code 2026年11月9日-11月15日}；跨年：{@code 2026年12月29日-2027年1月4日}。
      */
     static String weekTitle(LocalDate weekStart) {
@@ -388,7 +649,7 @@ public class WeekPlanService {
         return orgId == null ? null : orgRepo.findById(orgId).map(Org::getName).orElse(null);
     }
 
-    // ==================== 导出 .xlsx（增补 v2 §25.1） ====================
+    // ==================== 导出 .xlsx ====================
 
     /** 导出结果：文件名 + 二进制。文件名 = {@code <weekTitle><单位名>周工作安排.xlsx}。 */
     public record ExportFile(String fileName, byte[] bytes) {
@@ -408,9 +669,9 @@ public class WeekPlanService {
         return buildBook(List.of(plan), fileName);
     }
 
-    // ==================== 导出三选项（增补 v2 §28.2） ====================
+    // ==================== 导出三选项 ====================
 
-    /** 导出选中若干周：一个 xlsx，每周一个 sheet（§28.2-1）。 */
+    /** 导出选中若干周：一个 xlsx，每周一个 sheet（-1）。 */
     @Transactional(readOnly = true)
     public ExportFile exportSelected(List<Long> ids) {
         AuthContext.CurrentUser u = requireTechRoom();
@@ -431,7 +692,7 @@ public class WeekPlanService {
         return buildBook(plans, "周工作安排-选中" + plans.size() + "周.xlsx");
     }
 
-    /** 导出当前账号全部周（§28.2-2）。 */
+    /** 导出当前账号全部周（-2）。 */
     @Transactional(readOnly = true)
     public ExportFile exportAll() {
         AuthContext.CurrentUser u = requireTechRoom();
@@ -442,7 +703,7 @@ public class WeekPlanService {
         return buildBook(plans, "周工作安排-全部.xlsx");
     }
 
-    /** 按日期范围导出：凡与 [from,to] **有交集**的周（§28.2-3）。 */
+    /** 按日期范围导出：凡与 [from,to] **有交集**的周（-3）。 */
     @Transactional(readOnly = true)
     public ExportFile exportRange(String fromRaw, String toRaw) {
         AuthContext.CurrentUser u = requireTechRoom();

@@ -33,7 +33,7 @@ export const useNoticeListStore = defineStore('noticeList', {
     /** 是否已经进来过（第一次进入不恢复滚动，避免恢复成一个空页面的 0） */
     visited: false,
     /**
-     * 增补 v2 第 32.4 节：本页已打开过详情的通知 id。
+     * 本页已打开过详情的通知 id。
      * 后端打开详情会删掉本账号的 notice_changed 行；此处再兜一层本地置 false，
      * 保证「返回列表 → 标签消失」不依赖接口时序（store 只活在内存，F5 自然清空）。
      */

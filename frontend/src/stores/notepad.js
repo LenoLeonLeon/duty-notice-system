@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { notepadApi } from '../api/index.js'
 
 /**
- * 增补 v2 第 35.2 节：记事本只有一份数据（GET/PUT /api/notepad，按账号隔离）。
+ * 记事本只有一份数据（GET/PUT /api/notepad，按账号隔离）。
  * 通知列表右侧的浮窗记事本（NotepadPanel）与事项记录页顶部的记事本区共用这个 store，
  * 所以「改一处，另一处同步」——同一份内存内容 + 同一套保存逻辑，不做两套数据。
  *

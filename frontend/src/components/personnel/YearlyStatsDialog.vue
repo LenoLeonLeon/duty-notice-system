@@ -45,7 +45,7 @@
         </section>
 
         <section class="yd-sec">
-          <div class="yd-sec-title">按管理人员 / 基层员工</div>
+          <div class="yd-sec-title">按干部 / 战士</div>
           <el-table :data="byPersonType" border size="small" class="yd-table" data-testid="yearly-by-person-type">
             <el-table-column prop="personTypeText" label="类别" min-width="88" />
             <el-table-column prop="persons" label="人数" width="60" align="center" />
@@ -108,9 +108,9 @@
 
 <script setup>
 /**
- * 年度统计（增补 v2 §45.3 / §45.4 / §45.5）。
+ * 年度统计。
  *
- * 汇总数字、按类型 / 管理人员基层员工 / 按人员表格全部取 `GET /api/person-status/yearly`；
+ * 汇总数字、按类型 / 干部战士 / 按人员表格全部取 `GET /api/person-status/yearly`；
  * 前端只负责画表与展开明细，不做第二套天数口径。
  */
 import { computed, ref } from 'vue'

@@ -14,7 +14,7 @@
           </div>
         </template>
 
-        <!-- 保留期规则：进页面第一眼就能看到（增补 v2 第 18.3 节） -->
+        <!-- 保留期规则：进页面第一眼就能看到 -->
         <el-alert
           class="retain-tip"
           type="info"
@@ -122,7 +122,7 @@ const busyId = ref(null)
 const loadError = ref('')
 const loadErrorHint = ref('')
 
-/** 保留 3 天（增补 v2 第 18.3 节）；用于算「剩 N 天」提示 */
+/** 保留 3 天；用于算「剩 N 天」提示 */
 const RETAIN_DAYS = 3
 const DAY_MS = 86400000
 

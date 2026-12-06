@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * 组织：level=2 中心，level=3 部门。
+ * 组织：level=2 中心，level=3 分队。
  */
 @Entity
 @Table(name = "org")

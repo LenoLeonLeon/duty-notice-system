@@ -30,7 +30,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * 崩溃后手：数据表格导出（增补 v2 §10.1）。
+ * 崩溃后手：数据表格导出。
  *
  * <p>仅 role=ADMIN。表名写死白名单枚举，SQL 只由白名单常量拼装，绝不接受任意表名。
  * CSV 规范：UTF-8 + BOM、CRLF、中文表头、含 , " 换行的字段加双引号且内部 " 转义为 ""。
@@ -70,7 +70,7 @@ public class ExportController {
             new TableSpec("org", "组织",
                     List.of("ID", "组织名称", "层级", "上级ID", "排序", "创建时间"),
                     "select id, name, "
-                            + "case `level` when 2 then '中心' when 3 then '部门' else concat('未知(', `level`, ')') end, "
+                            + "case `level` when 2 then '中心' when 3 then '分队' else concat('未知(', `level`, ')') end, "
                             + "parent_id, sort_no, "
                             + "date_format(created_at, '%Y-%m-%d %H:%i:%s') "
                             + "from org order by id",
@@ -96,7 +96,7 @@ public class ExportController {
                             + "case when complete+0 = 1 then '是' else '否' end, "
                             + "date_format(completed_at, '%Y-%m-%d %H:%i:%s'), "
                             + "completed_by "
-                            // 增补 v2 §18.3：回收站里的通知不进导出
+                            // 回收站里的通知不进导出
                             + "from notice where coalesce(deleted, 0) = 0 and (scope is null or scope <> 'PRIVATE') order by id",
                     true),
             new TableSpec("notice_node", "时间节点",

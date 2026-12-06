@@ -8,7 +8,7 @@
             <span class="muted">技术组专属 · 姓名 × 日期矩阵，跨天自动标「（续）」</span>
           </div>
           <div class="bar-right">
-            <!-- 增补 v2 第 27.2.5 节：右上日期范围筛选，默认取接口的 minDate~maxDate，清空即回到全量 -->
+            <!-- 右上日期范围筛选，默认取接口的 minDate~maxDate，清空即回到全量 -->
             <el-date-picker
               v-model="dateRange"
               type="daterange"
@@ -21,14 +21,14 @@
               :clearable="true"
               data-testid="filter-daterange"
             />
-            <!-- 增补 v2 第 33.2 节：访客只读 —— 录入/编辑/删除全部隐藏（导出属于读操作，保留） -->
+            <!-- 访客只读 —— 录入/编辑/删除全部隐藏（导出属于读操作，保留） -->
             <el-button v-if="!readOnly" type="primary" data-testid="btn-add-record" @click="openCreate">+ 录入</el-button>
             <el-button data-testid="btn-persons" @click="openPersons">人员名单</el-button>
             <el-button :loading="exporting" data-testid="btn-export" @click="onExport">导出表格</el-button>
           </div>
         </div>
 
-        <!-- 顶部筛选（增补 v2 第 26.4 节）：人员范围 / 类型 / 搜索 -->
+        <!-- 顶部筛选：人员范围 / 类型 / 搜索 -->
         <div class="filters">
           <el-select
             v-model="rangeFilter"
@@ -106,7 +106,7 @@
           <el-button v-if="!readOnly" type="primary" class="empty-btn" @click="openCreate">+ 录入</el-button>
         </div>
 
-        <!-- 主表：序号 + 姓名固定，其后每个日期一列（增补 v2 第 27.2 节：表头合并为一行） -->
+        <!-- 主表：序号 + 姓名固定，其后每个日期一列 -->
         <div v-else v-loading="loading" class="table-wrap" data-testid="table-wrap">
           <table class="attend-table" data-testid="attend-table" :style="{ '--date-cols': dates.length }">
             <thead>
@@ -161,7 +161,7 @@
             {{ monthDay(dates[dates.length - 1]) }}）· {{ records.length }} 条记录
           </span>
           <span v-if="!readOnly" class="muted">点任意有色格子可编辑</span>
-          <span v-else class="muted">访客账号为只读</span>
+          <span v-else class="muted">领导账号为只读</span>
         </div>
       </el-card>
     </div>
@@ -213,7 +213,7 @@
             <el-radio value="TASK">任务</el-radio>
           </el-radio-group>
         </el-form-item>
-        <!-- 增补 v2 第 27.2.6 节：具体时间自由文本，可空；单元格显示为第二行小字 -->
+        <!-- 具体时间自由文本，可空；单元格显示为第二行小字 -->
         <el-form-item label="时间">
           <el-input
             v-model="form.timeText"
@@ -229,7 +229,7 @@
             :rows="4"
             maxlength="500"
             show-word-limit
-            placeholder="例如：应急值班会议 / 通信线路检修"
+            placeholder="例如：战备值班会议 / 通信线路检修"
             data-testid="form-content"
           />
         </el-form-item>
@@ -283,7 +283,7 @@ import { monthDay, todayYmd, weekdayCn } from '../utils/weekPlanDate.js'
 const TODAY = todayYmd()
 
 const auth = useAuthStore()
-/** 增补 v2 第 33.2 节：访客只读（归属技术组的访客能看本表，但没有任何写按钮） */
+/** 访客只读（归属技术组的访客能看本表，但没有任何写按钮） */
 const readOnly = computed(() => auth.isVisitor)
 
 const loading = ref(false)
@@ -294,8 +294,8 @@ const rangeFilter = ref('all')
 const typeFilter = ref('all')
 const keyword = ref('')
 
-/** 增补 v2 第 27.2.5 节：日期范围。rangeTouched=false 时只做展示（默认 minDate~maxDate），不参与查询 */
-/** §30.1 默认时间窗：今天前后各 7 天（共 15 天），且真实参与查询 */
+/** 日期范围。rangeTouched=false 时只做展示（默认 minDate~maxDate），不参与查询 */
+/** 默认时间窗：今天前后各 7 天（共 15 天），且真实参与查询 */
 function defaultRange() {
   const fmt = (d) => {
     const p = (n) => String(n).padStart(2, '0')
@@ -329,7 +329,7 @@ const form = reactive({
   endDate: '',
   type: 'MEETING',
   content: '',
-  // 增补 v2 第 27.2.6 节：自由文本时间，可空
+  // 自由文本时间，可空
   timeText: ''
 })
 
@@ -370,7 +370,7 @@ function isWeekend(d) {
   return weekdayCn(d) === '周六' || weekdayCn(d) === '周日'
 }
 
-/** 表头单行文本：`11月10日 周二`（增补 v2 第 27.2.3 节） */
+/** 表头单行文本：`11月10日 周二` */
 function dateHeader(d) {
   return `${monthDay(d)} ${weekdayCn(d)}`
 }
@@ -796,7 +796,7 @@ onMounted(load)
   vertical-align: middle;
 }
 
-/* 数据行最小高 68px、内容垂直居中（增补 v2 第 27.2.4 节） */
+/* 数据行最小高 68px、内容垂直居中 */
 .attend-table tbody td {
   height: 68px;
   vertical-align: middle;
@@ -808,7 +808,7 @@ onMounted(load)
   height: 48px;
 }
 
-/* 首列「序号」（增补 v2 第 27.2.1 节）：64px、居中，和姓名一起固定在左侧 */
+/* 首列「序号」：64px、居中，和姓名一起固定在左侧 */
 .attend-table .c-seq {
   position: sticky;
   left: 0;
@@ -912,7 +912,7 @@ onMounted(load)
   word-break: break-word;
 }
 
-/* 增补 v2 第 20 节「永不截断」：这里原本有 4 行 line-clamp，已删除 */
+/* 「永不截断」：这里原本有 4 行 line-clamp，已删除 */
 .cell-item:hover .cell-line {
   text-decoration: underline;
 }

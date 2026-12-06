@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 周工作安排（增补 v2 §24.4）：技术组专属，一个账号一周一条。
+ * 周工作安排：技术组专属，一个账号一周一条。
  * <p>{@code (owner_user_id, week_start)} 唯一，week_start 固定为周一。
  */
 @Entity
@@ -33,7 +33,7 @@ public class WeekPlan {
     @Column(name = "week_start", nullable = false)
     private LocalDate weekStart;
 
-    /** 每周备注（增补 v2 §29.1）：整周一条，可空，最长 2000 */
+    /** 每周备注：整周一条，可空，最长 2000 */
     @Column(name = "remark", length = 2000)
     private String remark;
 

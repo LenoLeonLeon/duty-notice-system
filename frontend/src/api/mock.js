@@ -33,8 +33,8 @@ const USERS = [
   { id: 3, username: 'l1user', displayName: '一部值班员', role: 'DEPT', orgId: 2, enabled: true },
   { id: 4, username: 'l2user', displayName: '二部值班员', role: 'DEPT', orgId: 3, enabled: false },
   { id: 5, username: 'juser', displayName: '技术组值班员', role: 'DEPT', orgId: 4, enabled: true },
-  // 增补 v2 第 31.4 节：只读访客
-  { id: 6, username: 'vuser', displayName: '[v31]访客测试', role: 'GUEST', orgId: 1, enabled: true }
+  // 只读领导（GUEST）
+  { id: 6, username: 'vuser', displayName: '[v31]领导测试', role: 'GUEST', orgId: 1, enabled: true }
 ]
 
 const ROLE_BY_USERNAME = {
@@ -43,7 +43,7 @@ const ROLE_BY_USERNAME = {
   l1user: { id: 3, username: 'l1user', displayName: '一部值班员', role: 'DEPT', orgId: 2, orgName: '一部' },
   l2user: { id: 4, username: 'l2user', displayName: '二部值班员', role: 'DEPT', orgId: 3, orgName: '二部' },
   juser: { id: 5, username: 'juser', displayName: '技术组值班员', role: 'DEPT', orgId: 4, orgName: '技术组' },
-  vuser: { id: 6, username: 'vuser', displayName: '[v31]访客测试', role: 'GUEST', orgId: 1, orgName: '中心' }
+  vuser: { id: 6, username: 'vuser', displayName: '[v31]领导测试', role: 'GUEST', orgId: 1, orgName: '中心' }
 }
 
 const STATUS_TEXT = { UNVIEWED: '未查看', VIEWED: '已查看', ACCEPTED: '已受理', DONE: '已完成' }
@@ -51,9 +51,10 @@ const STATUS_TEXT = { UNVIEWED: '未查看', VIEWED: '已查看', ACCEPTED: '已
 let nextNoticeId = 100
 let nextNodeId = 500
 let nextPlanId = 20
-let nextItemId = 200
+// 周计划行的自增 id：预置行已占用 201~212，从 300 起避免新行与预置行撞 id（套模板插行同样走这里）
+let nextItemId = 300
 
-// ——— 增补 v2 第 25 节：备注 / 置顶 / 提醒 / 公共勤务 / 排班表（mock 侧状态，仅内存） ———
+// ——— 备注 / 置顶 / 提醒 / 公差勤务 / 排班表（mock 侧状态，仅内存） ———
 /** noticeId → { userId: content } */
 const REMARKS = new Map()
 /** `${userId}:${noticeId}` 置顶集合 */
@@ -88,22 +89,22 @@ function mockWeekSummary(p) {
   }
 }
 
-// 公共勤务共享表：预置几行（不同 owner，用来验证「别人的行操作列显示 —」）
+// 公差勤务共享表：预置几行（不同 owner，用来验证「别人的行操作列显示 —」）
 const DUTY_STATS = [
-  { id: 1, ownerUserId: 2, ownerName: '中心值班员', unit: '一部', dutyType: '纪律监督员', person: '张三', timeText: '11月9日 上午', note: '大门岗' },
-  { id: 2, ownerUserId: 3, ownerName: '一部值班员', unit: '一部', dutyType: '大型勤务', person: '李四', timeText: '11月10日', note: '' },
-  { id: 3, ownerUserId: 5, ownerName: '技术组值班员', unit: '技术组', dutyType: '文体教员', person: '王五', timeText: '11月11日 下午', note: '体能训练' }
+  { id: 1, ownerUserId: 2, ownerName: '中心值班员', unit: '一部', dutyType: '风气监督员', person: '张三', timeText: '11月9日 上午', note: '中心门岗' },
+  { id: 2, ownerUserId: 3, ownerName: '一部值班员', unit: '一部', dutyType: '大公差', person: '李四', timeText: '11月10日', note: '' },
+  { id: 3, ownerUserId: 5, ownerName: '技术组值班员', unit: '技术组', dutyType: '军体教员', person: '王五', timeText: '11月11日 下午', note: '体能训练' }
 ]
 let nextDutyId = 3
 
-// ——— 增补 v2 第 26 节：参会任务统计表（技术组专属，按组织隔离 → mock 里全员共用一份） ———
+// ——— 参会任务统计表（技术组专属，按组织隔离 → mock 里全员共用一份） ———
 const ATTEND_PERSONS = [
   { id: 1, name: '张三', sortNo: 1, deleted: 0 },
   { id: 2, name: '李四', sortNo: 2, deleted: 0 },
   { id: 3, name: '王五', sortNo: 3, deleted: 0 }
 ]
 const ATTEND_RECORDS = [
-  { id: 1, personId: 3, personName: '王五', startDate: '2026-11-10', endDate: '2026-11-10', type: 'MEETING', content: '应急会' },
+  { id: 1, personId: 3, personName: '王五', startDate: '2026-11-10', endDate: '2026-11-10', type: 'MEETING', content: '战备会' },
   { id: 2, personId: 2, personName: '李四', startDate: '2026-11-11', endDate: '2026-11-11', type: 'TASK', content: '通信线路检修' },
   { id: 3, personId: 1, personName: '张三', startDate: '2026-11-12', endDate: '2026-11-12', type: 'MEETING', content: '理论学习' }
 ]
@@ -191,6 +192,29 @@ function mockAttendSave(body, id) {
   return { status: 200, payload: { code: 0, message: 'ok', data: row } }
 }
 
+// ——— 周工作模板（本单位共用一套，mock 内存态，按 orgId 隔离） ———
+/** orgId → { id, orgId, items: [{id, weekday, period, content, person, sortNo}] } */
+const WEEK_PLAN_TEMPLATES = new Map()
+let nextTemplateId = 60
+let nextTemplateItemId = 900
+
+/** 取当前账号所属单位的模板，没有就建一个空模板（对应后端「不存在时自动建空模板」） */
+function templateOfUser(u) {
+  const orgId = u.orgId || 0
+  if (!WEEK_PLAN_TEMPLATES.has(orgId)) {
+    WEEK_PLAN_TEMPLATES.set(orgId, { id: ++nextTemplateId, orgId, items: [] })
+  }
+  return WEEK_PLAN_TEMPLATES.get(orgId)
+}
+function byTemplateOrder(a, b) {
+  if (a.weekday !== b.weekday) return a.weekday - b.weekday
+  if (a.period !== b.period) return a.period === '上午' ? -1 : 1
+  return (a.sortNo || 0) - (b.sortNo || 0)
+}
+function templateView(t) {
+  return { id: t.id, orgId: t.orgId, items: t.items.slice().sort(byTemplateOrder).map((it) => ({ ...it })) }
+}
+
 function addDaysMock(ymd, n) {
   const [y, mo, d] = String(ymd).split('-').map(Number)
   const dt = new Date(y, mo - 1, d + n)
@@ -240,7 +264,7 @@ function mkUnit(orgId, status) {
 }
 
 /**
- * 增补 v2 第 31.1 节：mock 扮演后端，为**每个节点**下发 `nodeRedFlag`。
+ * mock 扮演后端，为**每个节点**下发 `nodeRedFlag`。
  * 规则与后端逐字一致：`未完成 && (节点日期 − 今天) <= 3 天`；负天数（已过期）同样算红；
  * 节点已完成 → 不红；通知整体已完成 → 全部节点不红。
  */
@@ -260,8 +284,14 @@ function mkNotice(o) {
     id: ++nextNoticeId,
     title: o.title,
     content: o.content,
-    category: o.category || '安全生产',
+    category: o.category || '军事',
     note: o.note || '',
+    // note 由 annotationViews 合成为 annotations 里的一条普通批注
+    // （isNote: true，作者＝录入人，级别随录入人归属，时间＝通知 createdAt），前端不再单独渲染
+    noteDisplayName: o.noteDisplayName || '中心值班员',
+    noteLevel: o.noteLevel || 'HQ',
+    noteOrgId: o.noteOrgId === undefined ? 1 : o.noteOrgId,
+    noteOrgName: o.noteOrgName || '中心部',
     workType: o.workType || 'SHORT',
     workTypeSub: o.workTypeSub || 'MULTI',
     workTypeChanged: !!o.workTypeChanged,
@@ -279,14 +309,14 @@ function mkNotice(o) {
     highlight: !!o.highlight,
     complete: !!o.complete,
     createdAt: o.createdAt || fmt(new Date()),
-    // 增补 v2 第 24.1 节：通知日期（yyyy-MM-dd），缺省=录入当天
+    // 通知日期（yyyy-MM-dd），缺省=录入当天
     noticeDate: o.noticeDate || PAD(new Date().getFullYear()) + '-' + PAD(new Date().getMonth() + 1) + '-' + PAD(new Date().getDate()),
     units: o.units || [2, 3, 4].map((id) => mkUnit(id, 'UNVIEWED'))
   }
 }
 
 const NOTICES = [
-  // 增补 v2 第 31.1 节验收用：三个节点 —— +2 天（红）、-2 天已过期（红）、+5 天（不红）
+  // 验收用：三个节点 —— +2 天（红）、-2 天已过期（红）、+5 天（不红）
   mkNotice({
     title: '[v31] 标红判定验证（+2 / -2 过期 / +5）',
     content: '本条仅供 31.1 标红规则验收：+2 天与已过期 -2 天必须标红，+5 天不得标红。',
@@ -302,10 +332,10 @@ const NOTICES = [
     units: [mkUnit(2, 'UNVIEWED'), mkUnit(3, 'UNVIEWED'), mkUnit(4, 'UNVIEWED')]
   }),
   mkNotice({
-    title: '关于开展冬季应急值班检查的通知',
+    title: '关于开展冬季战备值班检查的通知',
     content:
-      '各部门：\n为检验冬季应急值班落实情况，定于 11 月 20 日前上报值班表，11 月 25 日组织现场验收。\n请各单位高度重视，按时间节点报送材料，逾期视为未完成。\n内容较长段落用于验证「详细」模式截断与悬浮查看全文的效果。'.repeat(2),
-    category: '安全生产',
+      '各分队：\n为检验冬季战备值班落实情况，定于 11 月 20 日前上报值班表，11 月 25 日组织现场验收。\n请各单位高度重视，按时间节点报送材料，逾期视为未完成。\n内容较长段落用于验证「详细」模式截断与悬浮查看全文的效果。'.repeat(2),
+    category: '军事',
     note: '值班室留存一份纸质版',
     workType: 'SHORT',
     workTypeSub: 'MULTI',
@@ -320,9 +350,9 @@ const NOTICES = [
     units: [mkUnit(2, 'VIEWED'), mkUnit(3, 'ACCEPTED'), mkUnit(4, 'UNVIEWED')]
   }),
   mkNotice({
-    title: '宣传文化教育材料报送',
-    content: '请各单位于本周五前将季度宣传文化教育材料报送中心办公室。',
-    category: '宣传文化',
+    title: '政工教育材料报送',
+    content: '请各单位于本周五前将季度政工教育材料报送中心部。',
+    category: '政工',
     note: '',
     workType: 'SHORT',
     workTypeSub: 'FAR_SINGLE',
@@ -333,10 +363,10 @@ const NOTICES = [
     units: [mkUnit(2, 'DONE'), mkUnit(3, 'DONE'), mkUnit(4, 'VIEWED')]
   }),
   mkNotice({
-    title: '物资保障物资清点',
-    content: '各部门按季度清点物资保障物资，形成台账备查，12 月中旬前完成。',
-    category: '物资保障',
-    note: '台账模板见中心办公室共享目录',
+    title: '后勤物资清点',
+    content: '各分队按季度清点后勤物资，形成台账备查，12 月中旬前完成。',
+    category: '后勤',
+    note: '台账模板见中心部共享目录',
     workType: 'LONG',
     workTypeSub: 'FAR_SINGLE',
     nodes: [{ nodeTime: fmt(shift(30, 23, 59)), label: '台账报送' }],
@@ -376,12 +406,221 @@ function recalc(notice) {
   }
   const days = Math.ceil((new Date(active.nodeTime).getTime() - Date.now()) / 86400000)
   notice.workType = days <= 7 ? 'SHORT' : 'LONG'
-  // 增补 v2 第 31.1 节：通知整体 redFlag 的阈值与节点一致（longThresholdDays = 3）
+  // 通知整体 redFlag 的阈值与节点一致（longThresholdDays = 3）
   notice.redFlag = !notice.complete && days <= 3
   notice.overdue = days < 0
 }
 
 NOTICES.forEach(recalc)
+
+// ——— 访客批示（notice_annotation）——mock 侧状态，仅内存 ———
+// noticeId → { userId: {content, level, createdAt, updatedAt} }
+// level 与后端一致**写入时快照**，展示时不按组织名现算（组织改名后级别会漂移，见 ）。
+const ANNOTATIONS = new Map()
+
+/**
+ * 演示预置：给前 2 条通知各预置中心级（level=HQ）、部门级（一部）、
+ * 技术组三条批注，用于验证「按级别分组」与「仅同单位可见」；其余通知不预置（验证空态/不占位）。
+ * notice.note 不是这里的一行：它由 annotationViews 合成（isNote: true），见 。
+ * level / orgId 都是写入时快照，展示时不按组织名现算。
+ */
+function seedAnnotations() {
+  // 只给前 2 条预置批注：其余通知保持「无批注」，用于验证 「无批注不占位」与详情页空态
+  NOTICES.slice(0, 2).forEach((n) => {
+    ANNOTATIONS.set(n.id, {
+      2: {
+        // 中心级领导写的批注：口径修正后后端不再排除 level=HQ，故它归入「中心级」组（与 note 是两条不同来源）
+        content: '同意，请各单位抓好落实，完成后回报。',
+        level: 'HQ',
+        orgId: 1,
+        createdAt: '2026-11-10 09:12:00',
+        updatedAt: '2026-11-10 09:12:00'
+      },
+      3: {
+        content: '已传达至各排，明日按计划执行。',
+        level: 'DEPT',
+        orgId: 2,
+        createdAt: '2026-11-10 10:05:00',
+        updatedAt: '2026-11-11 08:30:00'
+      },
+      5: {
+        content: '技术组已核对器材台账，明细见共享目录。',
+        level: 'TECH',
+        orgId: 4,
+        createdAt: '2026-11-10 15:40:00',
+        updatedAt: '2026-11-10 15:40:00'
+      }
+    })
+  })
+}
+seedAnnotations()
+
+/**
+ * 批注级别快照（：中心→HQ，名含「技术组」→TECH，其余→DEPT；与 stores/auth.js 的 visitorLevelOf 同口径）。
+ * 领导（GUEST）按归属单位取级别：中心属领导写出的即 level=HQ 的中心级批注。
+ */
+function levelOfUser(user) {
+  const orgName = String((user && user.orgName) || '')
+  if (orgName.includes('技术组')) return 'TECH'
+  if (!orgName.includes('中心')) return 'DEPT'
+  return 'HQ'
+}
+const LEVEL_TEXT = { HQ: '中心级', DEPT: '部门级', TECH: '技术组' }
+
+/**
+ * 批注视图：{userId,orgId,orgName,displayName,level,levelText,content,createdAt,updatedAt}
+ * 可见性按 ：中心级批注（note 与 level=HQ 的 annotation）所有账号可见；
+ * 部门 / 技术组批注仅同单位（orgId 相等）可见，中心级账号与不相干单位都看不到。
+ * notice.note **合成**为其中第一条（isNote: true），不再由前端单独渲染。
+ */
+function annotationViews(n) {
+  const notice = n || {}
+  const map = ANNOTATIONS.get(notice.id) || {}
+  const me = currentUser() || {}
+  const myOrgId = me.orgId === undefined ? null : me.orgId
+  const rows = Object.keys(map)
+    .map((uid) => {
+      const u = USERS.find((x) => x.id === +uid) || {}
+      const role = ROLE_BY_USERNAME[u.username] || {}
+      const row = map[uid]
+      const orgId =
+        row.orgId !== undefined
+          ? row.orgId
+          : role.orgId === undefined
+            ? (u.orgId === undefined ? null : u.orgId)
+            : role.orgId
+      return {
+        userId: +uid,
+        orgId,
+        orgName: role.orgName || u.orgName || '未知单位',
+        displayName: role.displayName || u.displayName || '',
+        level: row.level,
+        levelText: LEVEL_TEXT[row.level] || '',
+        content: row.content,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt
+      }
+    })
+  // ：note 合成为第一条普通批注（作者＝录入人、级别随录入人、时间＝通知 createdAt）
+  const noteText = String(notice.note == null ? '' : notice.note).trim()
+  const noteRow = noteText
+    ? [
+        {
+          userId: 0,
+          orgId: notice.noteOrgId === undefined ? null : notice.noteOrgId,
+          orgName: notice.noteOrgName || '',
+          displayName: notice.noteDisplayName || '',
+          level: notice.noteLevel || 'HQ',
+          levelText: LEVEL_TEXT[notice.noteLevel || 'HQ'] || '',
+          content: noteText,
+          createdAt: notice.createdAt,
+          updatedAt: notice.createdAt,
+          isNote: true
+        }
+      ]
+    : []
+  // 的可见性：中心级批注（含 level=HQ 的 annotation）所有账号可见；部门 / 技术组批注仅同单位可见。
+  // 口径：level=HQ 的行照常下发（中心级领导写的就是这种，归入中心级组），不再按早期 的排除口径。
+  return [...noteRow, ...rows].filter(
+    (a) => a.level === 'HQ' || (myOrgId !== null && String(a.orgId) === String(myOrgId))
+  )
+}
+
+/**
+ * 批注写入：
+ *   ADMIN / HQ → 更新 notice.note（空内容＝清空）；
+ *   DEPT / GUEST → 自己那条 annotation（空内容＝删除自己那条；level / orgId 写入时快照）。
+ * 旧 `/remark` 路由也转调这里（「旧接口保留，内部转调同一逻辑」）。
+ */
+function writeAnnotation(n, text) {
+  const me = currentUser() || {}
+  if (me.role === 'ADMIN' || me.role === 'HQ') {
+    n.note = text
+    return
+  }
+  const map = ANNOTATIONS.get(n.id) || {}
+  if (!text) {
+    delete map[me.id]
+  } else {
+    const prev = map[me.id]
+    const now = fmt(new Date())
+    // (notice,user) 唯一：首次写入置 createdAt，之后只刷新 updatedAt
+    map[me.id] = {
+      content: text,
+      level: levelOfUser(me),
+      orgId: me.orgId === undefined ? null : me.orgId,
+      createdAt: prev ? prev.createdAt : now,
+      updatedAt: now
+    }
+  }
+  ANNOTATIONS.set(n.id, map)
+}
+
+// ——— 催办（notice_urge）——mock 侧状态，仅内存 ———
+// noticeId → [{userId, level, content, createdAt}]；可重复催办，每次都 push 一条（不覆盖）
+const URGES = new Map()
+
+/**
+ * 演示预置：给**前 2 条**通知各 2 条催办记录（其中一条 content 为空，用于验证「说明为空只显示姓名与时间」）；
+ * 其余通知保持空，用于验证空态「还没有催办记录」与列表 urgeCount=0 不占位。
+ */
+function seedUrges() {
+  NOTICES.slice(0, 2).forEach((n) => {
+    URGES.set(n.id, [
+      { userId: 6, level: 'HQ', content: '请各单位今日 18 时前回报落实情况。', createdAt: '2026-11-10 11:20:00' },
+      { userId: 6, level: 'HQ', content: '', createdAt: '2026-11-11 09:05:00' }
+    ])
+  })
+}
+seedUrges()
+
+/** 催办视图（字段固定）：按 createdAt 倒序；content 可为空字符串 */
+function urgeViews(noticeId) {
+  const list = URGES.get(noticeId) || []
+  return list
+    .slice()
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .map((row) => {
+      const u = USERS.find((x) => x.id === +row.userId) || {}
+      const role = ROLE_BY_USERNAME[u.username] || {}
+      return {
+        userId: +row.userId,
+        orgId: role.orgId === undefined ? (u.orgId === undefined ? null : u.orgId) : role.orgId,
+        orgName: role.orgName || u.orgName || '未知单位',
+        displayName: role.displayName || u.displayName || '',
+        level: row.level,
+        levelText: LEVEL_TEXT[row.level] || '',
+        content: row.content,
+        createdAt: row.createdAt
+      }
+    })
+}
+
+/** 列表每行的催办摘要：0 也返回，无记录时 lastUrgedAt 为 null */
+function urgeStat(noticeId) {
+  const list = urgeViews(noticeId)
+  return { count: list.length, lastUrgedAt: list.length ? list[0].createdAt : null }
+}
+
+/** 通知详情视图：GET /notices/{id} 与批示写入共用，保证两条路径返回结构一致 */
+function detailView(n) {
+  const item = listItem(n, 1, true)
+  item.units = n.units.map((u) => ({ ...u }))
+  item.canEdit = ['ADMIN', 'HQ'].includes(currentUser().role)
+  item.canRemind = ['ADMIN', 'HQ'].includes(currentUser().role)
+  item.canComplete = ['ADMIN', 'HQ'].includes(currentUser().role)
+  // remarks 字段保留但恒为空数组（旧备注已并入批注，不再有数据源）
+  item.remarks = []
+  item.pinned = PINS.has(pinKey(n.id))
+  item.remindAt = REMINDERS.get(reminderKey(n.id)) || null
+  item.scope = n.scope || 'SHARED'
+  // 第 55.5 / 55.4 / 57.1 节：批注＝该查看者可见的 annotation 行（含 level=HQ）；
+  // note 已由 annotationViews 合成为其中一条（isNote: true），前端只渲染 annotations
+  item.annotations = annotationViews(n)
+  // 催办记录只在详情返回（列表只要 urgeCount / lastUrgedAt）
+  item.urges = urgeViews(n.id)
+  return item
+}
 
 function listItem(n, seq, full) {
   const doneCount = n.units.filter((u) => u.status === 'DONE').length
@@ -395,7 +634,7 @@ function listItem(n, seq, full) {
     workType: n.workType,
     workTypeSub: n.workTypeSub,
     workTypeChanged: n.workTypeChanged,
-    // 增补 v2 第 31.1 节：列表里**每个节点**也必须带 nodeRedFlag（前端只读该字段）
+    // 列表里**每个节点**也必须带 nodeRedFlag（前端只读该字段）
     nodes: n.nodes.map((x) => ({
       id: x.id,
       nodeTime: x.nodeTime,
@@ -411,7 +650,15 @@ function listItem(n, seq, full) {
     complete: n.complete,
     createdAt: n.createdAt,
     noticeDate: n.noticeDate,
+    noteDisplayName: n.noteDisplayName || '中心值班员',
     unitSummary: `${viewedCount}/${n.units.length} 已查看 · ${doneCount}/${n.units.length} 已完成`,
+    // 列表每行的可见催办条数与最近一次催办时间（0 / null 也返回）
+    urgeCount: urgeStat(n.id).count,
+    lastUrgedAt: urgeStat(n.id).lastUrgedAt,
+    // 列表每行带该行可见的批注（含 level=HQ，按 过滤）；
+    // remarks 保留但恒为空数组（兼容旧前端）
+    annotations: annotationViews(n),
+    remarks: [],
     units: n.units.map((u) => ({ orgId: u.orgId, orgName: u.orgName, status: u.status, statusText: u.statusText }))
   }
   if (full) item.content = n.content
@@ -423,6 +670,262 @@ function currentUser() {
   return u
 }
 let currentUsername = 'admin'
+
+// ——— 备份月份（按月留存 / 删除 / 展开明细）假数据 ———
+// 一年一个月一条，files 里每项对应 backup_record 的一行（口径：一次 dump 一行）。
+let nextBackupId = 900
+
+function backupFile(month, name, type, sizeBytes, at, status = 'OK', message = '') {
+  return {
+    id: ++nextBackupId,
+    backupType: type,
+    filePath: `backups/${month}/${name}`,
+    sizeBytes,
+    startedAt: at,
+    finishedAt: at,
+    status,
+    message
+  }
+}
+
+const BACKUP_MONTHS = [
+  {
+    period: '2026-12',
+    retain: 0,
+    files: [
+      backupFile('2026-12', 'daily-2026-12-24.sql.gz', 'ROLLING', 1543221, '2026-12-24 09:07:12'),
+      backupFile('2026-12', 'monthly-2026-12.sql.gz', 'ROLLING', 1538904, '2026-12-24 09:07:12'),
+      backupFile('2026-12', 'manual-20261223101500.sql.gz', 'MANUAL', 1522330, '2026-12-23 10:15:00')
+    ]
+  },
+  {
+    period: '2026-11',
+    retain: 1,
+    files: [
+      backupFile('2026-11', 'daily-2026-11-30.sql.gz', 'ROLLING', 1498112, '2026-11-30 23:07:31'),
+      backupFile('2026-11', 'monthly-2026-11.sql.gz', 'ROLLING', 1490320, '2026-11-30 23:07:31'),
+      backupFile('2026-11', 'manual-20261128143000.sql.gz', 'MANUAL', 1482004, '2026-11-28 14:30:00')
+    ]
+  },
+  {
+    period: '2026-08',
+    retain: 0,
+    files: [
+      backupFile('2026-08', 'daily-2026-08-18.sql.gz', 'ROLLING', 1310220, '2026-08-18 05:00:03', 'FAIL', '[mock] 主动模拟一次失败记录')
+    ]
+  }
+]
+
+const baseNameOf = (p) => String(p || '').split('/').pop()
+
+/** 磁盘目录扫描口径的月度汇总（与 GET /backups/months 字段一一对应） */
+function backupMonthView(mo) {
+  const isDaily = (f) => /^daily-/.test(baseNameOf(f.filePath))
+  const isMonthly = (f) => /^monthly-/.test(baseNameOf(f.filePath))
+  const isManual = (f) => f.backupType === 'MANUAL' || /^manual-/.test(baseNameOf(f.filePath))
+  const times = mo.files.map((f) => f.finishedAt || f.startedAt).filter(Boolean).sort()
+  return {
+    period: mo.period,
+    dailyCount: mo.files.filter(isDaily).length,
+    hasMonthly: mo.files.some(isMonthly),
+    manualCount: mo.files.filter(isManual).length,
+    totalBytes: mo.files.reduce((s, f) => s + (Number(f.sizeBytes) || 0), 0),
+    retain: mo.retain ? 1 : 0,
+    lastBackupAt: times.length ? times[times.length - 1] : null
+  }
+}
+
+function currentPeriod() {
+  const d = new Date()
+  return `${d.getFullYear()}-${PAD(d.getMonth() + 1)}`
+}
+
+/**
+ * 备份运行配置 + mysqldump 探测（只读、无副作用）
+ * 口径同后端：intervalSeconds=app.backup.rolling-interval-seconds、quiet*=app.schedule.*、
+ * mysqldumpAvailable=探测到的路径非空、mysqldumpPath 未探测到时为 null。
+ * 假数据里 inQuietPeriod 按当前小时现场算，方便手测「当前静默中」分支。
+ */
+function backupStatusView() {
+  const intervalSeconds = 3600
+  const quietStartHour = 1
+  const quietEndHour = 7
+  const hour = new Date().getHours()
+  const inQuietPeriod =
+    quietStartHour <= quietEndHour
+      ? hour >= quietStartHour && hour < quietEndHour
+      : hour >= quietStartHour || hour < quietEndHour
+  return {
+    enabled: true,
+    intervalSeconds,
+    quietStartHour,
+    quietEndHour,
+    inQuietPeriod,
+    mysqldumpAvailable: true,
+    mysqldumpPath: 'C:\\mysql\\mysql-8.4.6-winx64\\bin\\mysqldump.exe',
+    detectMessage: '自动探测：已在 PATH 与常见安装目录命中 mysqldump（[mock] 假数据）'
+  }
+}
+
+// ——— 通知态势（访客专属，统计口径照抄 ，字段名照抄 ） ———
+const DASH_STATUS = ['UNVIEWED', 'VIEWED', 'ACCEPTED', 'DONE']
+/** 每个下钻分组最多 20 条明细，超出部分由 more 表示*/
+const DASH_ITEM_CAP = 20
+
+/** 比率：分母为 0 一律 0（空范围 / 空分组都不产生 NaN） */
+function dashRate(n, d) {
+  return d > 0 ? n / d : 0
+}
+
+/** 下钻明细元素：{noticeId,title,complete,overdue,doneUnits,totalUnits}，排序照抄后端 items() */
+function dashItems(list) {
+  const sorted = [...list].sort(
+    (a, b) =>
+      (a.complete ? 1 : 0) - (b.complete ? 1 : 0) ||
+      dashTime(a.activeNodeTime) - dashTime(b.activeNodeTime) ||
+      a.id - b.id
+  )
+  return sorted.slice(0, DASH_ITEM_CAP).map((n) => ({
+    noticeId: n.id,
+    title: n.title,
+    complete: !!n.complete,
+    overdue: !n.complete && !!n.overdue,
+    doneUnits: n.units.filter((u) => u.status === 'DONE').length,
+    totalUnits: n.units.length
+  }))
+}
+
+/** 当前节点时间的毫秒数；无节点返回 MAX_SAFE_INTEGER（排序排最后） */
+function dashTime(nodeTime) {
+  const t = new Date(String(nodeTime || '').replace(' ', 'T')).getTime()
+  return Number.isFinite(t) ? t : Number.MAX_SAFE_INTEGER
+}
+
+/** 距当前有效节点还有几天（负数=已逾期），与 recalc / 后端 dateDiffDays 同口径 */
+function dashDaysLeft(nodeTime) {
+  const t = new Date(String(nodeTime || '').replace(' ', 'T')).getTime()
+  if (!Number.isFinite(t)) return null
+  return Math.ceil((t - Date.now()) / 86400000)
+}
+
+/**
+ * GET /api/notices/dashboard（仅 GUEST；范围沿用 ScopeService.readOrgId 口径）
+ * 范围：中心级访客=全部通知；部门级/技术组访客=接收单位含本单位。
+ * 说明：要求「每单位四段色堆叠」，而 的 byUnit 只有 notices/done，
+ * 因此这里额外下发 byUnit[].statuses（每单位四状态计数），前端缺该字段时退化为两段。
+ */
+function mockDashboard() {
+  const user = currentUser()
+  if (user.role !== 'GUEST') {
+    return { status: 403, payload: { code: 403, message: '通知态势仅领导可用', data: null } }
+  }
+  const orgName = String(user.orgName || '')
+  const campLevel = orgName.includes('中心')
+  // ：中心级=全部通知；部门级/技术组=接收单位含本单位。
+  // 范围只决定「哪些通知」进来，byStatus / byUnit 一律用该通知的全部接收行（与后端 loadRows 同口径）。
+  const scoped = NOTICES.filter((n) => campLevel || n.units.some((u) => u.orgId === user.orgId))
+
+  const notices = scoped.length
+  const complete = scoped.filter((n) => n.complete).length
+  const overdue = scoped.filter((n) => !n.complete && n.overdue).length
+
+  // byStatus：范围内接收单位行按状态计数，固定四条、固定顺序（0 也要返回）
+  const statusCount = { UNVIEWED: 0, VIEWED: 0, ACCEPTED: 0, DONE: 0 }
+  scoped.forEach((n) => n.units.forEach((u) => (statusCount[u.status] = (statusCount[u.status] || 0) + 1)))
+  const byStatus = DASH_STATUS.map((s) => ({ status: s, text: STATUS_TEXT[s], count: statusCount[s] || 0 }))
+
+  // byCategory：按 notice.category 分组
+  const catMap = new Map()
+  scoped.forEach((n) => {
+    const key = n.category || ''
+    if (!catMap.has(key)) catMap.set(key, [])
+    catMap.get(key).push(n)
+  })
+  const byCategory = [...catMap.entries()]
+    .map(([category, list]) => {
+      const done = list.filter((n) => n.complete).length
+      return {
+        category,
+        notices: list.length,
+        complete: done,
+        rate: dashRate(done, list.length),
+        items: dashItems(list),
+        more: Math.max(0, list.length - DASH_ITEM_CAP)
+      }
+    })
+    .sort((a, b) => b.notices - a.notices || String(a.category).localeCompare(String(b.category)))
+
+  // byUnit：按接收单位分组（notices=该单位收到的通知数，done=该单位标 DONE 的数量）
+  const unitMap = new Map()
+  scoped.forEach((n) =>
+    n.units.forEach((u) => {
+      let g = unitMap.get(u.orgId)
+      if (!g) {
+        g = { orgId: u.orgId, orgName: u.orgName, notices: 0, done: 0, sc: {}, list: [] }
+        unitMap.set(u.orgId, g)
+      }
+      g.notices += 1
+      if (u.status === 'DONE') g.done += 1
+      g.sc[u.status] = (g.sc[u.status] || 0) + 1
+      g.list.push(n)
+    })
+  )
+  const byUnit = [...unitMap.values()]
+    .sort((a, b) => b.notices - a.notices || a.orgId - b.orgId)
+    .map((g) => ({
+      orgId: g.orgId,
+      orgName: g.orgName,
+      notices: g.notices,
+      done: g.done,
+      rate: dashRate(g.done, g.notices),
+      statuses: DASH_STATUS.map((s) => ({ status: s, text: STATUS_TEXT[s], count: g.sc[s] || 0 })),
+      items: dashItems(g.list),
+      more: Math.max(0, g.list.length - DASH_ITEM_CAP)
+    }))
+
+  // byWorkType：LONG / SHORT 固定两条，缺数据时补 0，前端双环不出现空位
+  const byWorkType = ['LONG', 'SHORT'].map((workType) => {
+    const list = scoped.filter((n) => n.workType === workType)
+    const done = list.filter((n) => n.complete).length
+    return { workType, notices: list.length, complete: done, rate: dashRate(done, list.length) }
+  })
+
+  // urgent：未完成通知按最晚未完成节点时间升序取前 5
+  const urgent = scoped
+    .filter((n) => !n.complete)
+    .map((n) => ({ n, t: new Date(String(n.activeNodeTime || '').replace(' ', 'T')).getTime() }))
+    .sort((a, b) => (Number.isFinite(a.t) ? a.t : Number.MAX_SAFE_INTEGER) - (Number.isFinite(b.t) ? b.t : Number.MAX_SAFE_INTEGER))
+    .slice(0, 5)
+    .map(({ n }) => ({
+      noticeId: n.id,
+      title: n.title,
+      category: n.category,
+      nodeTime: n.activeNodeTime || null,
+      overdue: !!n.overdue,
+      daysLeft: dashDaysLeft(n.activeNodeTime)
+    }))
+
+  return {
+    status: 200,
+    payload: {
+      code: 0,
+      message: 'ok',
+      data: {
+        scope: {
+          orgId: user.orgId,
+          orgName: campLevel ? '中心' : orgName,
+          campLevel
+        },
+        totals: { notices, complete, open: notices - complete, overdue, completeRate: dashRate(complete, notices) },
+        byStatus,
+        byCategory,
+        byUnit,
+        byWorkType,
+        urgent
+      }
+    }
+  }
+}
 
 function handle(method, path, query, body) {
   const m = path.replace(/^\/api/, '')
@@ -463,9 +966,9 @@ function handle(method, path, query, body) {
       return { status: 200, payload: { code: 0, message: 'ok', data: null } }
     }
   }
-  // ——— 周工作安排（增补 v2 第 24.4 节，仅技术组账号） ———
+  // ——— 周工作安排 ———
   if (['/week-plans', '/week-plan-items'].some((p) => m === p || m.startsWith(p + '/'))) {
-    // 增补 v2 第 25.1 节：中心与全部部门都能用（每个账号各自一份）；第 31.4 节访客也可用
+    // 中心与全部分队都能用（每个账号各自一份）；第 31.4 节访客也可用
     const u = currentUser()
     if (!['HQ', 'DEPT', 'GUEST'].includes(u.role)) {
       return { status: 200, payload: { code: 403, message: '该账号不能使用周工作安排', data: null } }
@@ -501,6 +1004,34 @@ function handle(method, path, query, body) {
       const plan = { id: ++nextPlanId, weekStart: ws, weekEnd: addDaysMock(ws, 6), items: [] }
       WEEK_PLANS.push(plan)
       return { status: 200, payload: { code: 0, message: 'ok', data: { id: plan.id } } }
+    }
+    // 把本单位模板套到该周（同日同时段 content 相同的跳过）
+    if ((match = m.match(/^\/week-plans\/(\d+)\/apply-template$/)) && method === 'post') {
+      const plan = WEEK_PLANS.find((p) => p.id === +match[1])
+      if (!plan) return { status: 200, payload: { code: 404, message: '该周不存在', data: null } }
+      const tpl = templateOfUser(u)
+      let inserted = 0
+      let skipped = 0
+      tpl.items.slice().sort(byTemplateOrder).forEach((t) => {
+        const weekday = Math.min(7, Math.max(1, Number(t.weekday) || 1))
+        const workDate = addDaysMock(plan.weekStart, weekday - 1)
+        const period = t.period === '下午' ? '下午' : '上午'
+        const content = String(t.content || '')
+        const dup = plan.items.some(
+          (it) => it.workDate === workDate && it.period === period && String(it.content || '') === content
+        )
+        if (dup) {
+          skipped += 1
+          return
+        }
+        const sortNo =
+          plan.items
+            .filter((it) => it.workDate === workDate && it.period === period)
+            .reduce((mx, it) => Math.max(mx, it.sortNo || 0), 0) + 1
+        plan.items.push({ id: ++nextItemId, workDate, period, content, person: t.person || '', sortNo })
+        inserted += 1
+      })
+      return { status: 200, payload: { code: 0, message: 'ok', data: { inserted, skipped, weekId: plan.id } } }
     }
     if ((match = m.match(/^\/week-plans\/(\d+)$/))) {
       const plan = WEEK_PLANS.find((p) => p.id === +match[1])
@@ -564,6 +1095,65 @@ function handle(method, path, query, body) {
     }
   }
 
+  // ——— 周工作模板（本单位共用；角色口径与周计划一致） ———
+  if (m === '/week-plan-templates' || m.startsWith('/week-plan-templates/')) {
+    const u = currentUser()
+    if (!['HQ', 'DEPT', 'GUEST'].includes(u.role)) {
+      return { status: 200, payload: { code: 403, message: '该账号不能使用周工作安排', data: null } }
+    }
+    const tpl = templateOfUser(u)
+    if (m === '/week-plan-templates/mine' && method === 'get') {
+      return { status: 200, payload: { code: 0, message: 'ok', data: templateView(tpl) } }
+    }
+    if (m === '/week-plan-templates/items' && method === 'post') {
+      const b = body || {}
+      const weekday = Number(b.weekday)
+      if (!(weekday >= 1 && weekday <= 7)) {
+        return { status: 200, payload: { code: 400, message: 'weekday 应为 1~7（周一~周日）', data: null } }
+      }
+      const content = String(b.content || '').trim()
+      if (!content) return { status: 200, payload: { code: 400, message: '内容不能为空', data: null } }
+      const item = {
+        id: ++nextTemplateItemId,
+        weekday,
+        period: b.period === '下午' ? '下午' : '上午',
+        content,
+        person: String(b.person || '').trim(),
+        sortNo: tpl.items.reduce((mx, it) => Math.max(mx, it.sortNo || 0), 0) + 1
+      }
+      tpl.items.push(item)
+      return { status: 200, payload: { code: 0, message: 'ok', data: { ...item } } }
+    }
+    if ((match = m.match(/^\/week-plan-templates\/items\/(\d+)$/))) {
+      const itemId = +match[1]
+      const hit = tpl.items.find((x) => x.id === itemId)
+      if (!hit) return { status: 200, payload: { code: 404, message: '该模板条目不存在', data: null } }
+      if (method === 'put') {
+        const b = body || {}
+        if (b.weekday != null) {
+          const weekday = Number(b.weekday)
+          if (!(weekday >= 1 && weekday <= 7)) {
+            return { status: 200, payload: { code: 400, message: 'weekday 应为 1~7（周一~周日）', data: null } }
+          }
+          hit.weekday = weekday
+        }
+        if (b.period != null) hit.period = b.period === '下午' ? '下午' : '上午'
+        if (b.content != null) {
+          const content = String(b.content).trim()
+          if (!content) return { status: 200, payload: { code: 400, message: '内容不能为空', data: null } }
+          hit.content = content
+        }
+        if (b.person != null) hit.person = String(b.person).trim()
+        return { status: 200, payload: { code: 0, message: 'ok', data: { ...hit } } }
+      }
+      if (method === 'delete') {
+        tpl.items = tpl.items.filter((x) => x.id !== itemId)
+        return { status: 200, payload: { code: 0, message: 'ok', data: null } }
+      }
+    }
+    return { status: 200, payload: { code: 404, message: '模板接口不存在', data: null } }
+  }
+
   if (m === '/notices/ai-parse' && method === 'post') {
     const content = (body && body.content) || ''
     const nodes = []
@@ -584,9 +1174,9 @@ function handle(method, path, query, body) {
         message: 'ok',
         data: {
           title: (content.split(/[。\n！？]/)[0] || '未命名通知').slice(0, 20),
-          category: /宣传文化/.test(content) ? '宣传文化' : /物资保障|物资/.test(content) ? '物资保障' : '安全生产',
+          category: /政工/.test(content) ? '政工' : /后勤|物资/.test(content) ? '后勤' : '军事',
           nodes,
-          // 增补 v2 第 24.3 节：联系人 / 联系方式（AI 抽不到时后端会正则兜底）
+          // 联系人 / 联系方式（AI 抽不到时后端会正则兜底）
           contact: (content.match(/联系人[:：]?\s*([\u4e00-\u9fa5]{2,5})/) || [])[1] || null,
           phone: (content.match(/1[3-9]\d{9}/) || [])[0] || null,
           source: 'fallback',
@@ -594,6 +1184,9 @@ function handle(method, path, query, body) {
         }
       }
     }
+  }
+  if (m === '/notices/dashboard' && method === 'get') {
+    return mockDashboard()
   }
   if (m === '/notices' && method === 'get') {
     const tab = query.tab || 'all'
@@ -623,7 +1216,7 @@ function handle(method, path, query, body) {
       const bv = new Date(b.createdAt).getTime()
       return order === 'asc' ? av - bv : bv - av
     })
-    // 增补 v2 第 25.4 节：当前账号置顶的排最前（其余保持原排序）
+    // 当前账号置顶的排最前（其余保持原排序）
     rows.sort((a, b) => (PINS.has(pinKey(b.id)) ? 1 : 0) - (PINS.has(pinKey(a.id)) ? 1 : 0))
     const total = rows.length
     const start = (page - 1) * size
@@ -671,27 +1264,34 @@ function handle(method, path, query, body) {
     const n = NOTICES.find((x) => x.id === id)
     if (!n) return { status: 200, payload: { code: 1, message: '通知不存在', data: null } }
     if (method === 'get' && !tail) {
-      const item = listItem(n, 1, true)
-      item.units = n.units.map((u) => ({ ...u }))
-      item.canEdit = ['ADMIN', 'HQ'].includes(currentUser().role)
-      item.canRemind = ['ADMIN', 'HQ'].includes(currentUser().role)
-      item.canComplete = ['ADMIN', 'HQ'].includes(currentUser().role)
-      // 增补 v2 第 25.2 / 25.4 / 25.5 节
-      item.remarks = remarkViews(id)
-      item.pinned = PINS.has(pinKey(id))
-      item.remindAt = REMINDERS.get(reminderKey(id)) || null
-      item.scope = n.scope || 'SHARED'
-      return { status: 200, payload: { code: 0, message: 'ok', data: item } }
+      return { status: 200, payload: { code: 0, message: 'ok', data: detailView(n) } }
     }
-    // ——— 增补 v2 第 25.2 / 25.4 / 25.5 节：备注、置顶、提醒（按账号） ———
+    // ——— 催办写入（仅领导（GUEST）；可重复，每次都新增一条） ———
+    if (tail === '/urge' && method === 'post') {
+      if (currentUser().role !== 'GUEST') {
+        return { status: 200, payload: { code: 403, message: '催办仅领导可操作', data: null } }
+      }
+      // content 可空，超 200 字截断；不改任何签收状态、不写改动标记
+      const content = String((body && body.content) == null ? '' : body.content).trim().slice(0, 200)
+      const list = URGES.get(id) || []
+      list.push({ userId: currentUser().id, level: levelOfUser(currentUser()), content, createdAt: fmt(new Date()) })
+      URGES.set(id, list)
+      return { status: 200, payload: { code: 0, message: 'ok', data: detailView(n) } }
+    }
+    // ——— 批注写入（三种角色共用一个接口，后端按角色分流） ———
+    if (tail === '/annotation' && method === 'put') {
+      const text = String((body && body.content) == null ? '' : body.content).trim().slice(0, 2000)
+      writeAnnotation(n, text)
+      return { status: 200, payload: { code: 0, message: 'ok', data: detailView(n) } }
+    }
+    // ——— 旧 /remark 接口保留，内部转调同一逻辑（前端已不再调用） ———
     if (tail === '/remark' && method === 'put') {
-      const content = String((body && body.content) || '')
-      const map = REMARKS.get(id) || {}
-      if (content.trim()) map[currentUser().id] = content
-      else delete map[currentUser().id]
-      REMARKS.set(id, map)
-      return { status: 200, payload: { code: 0, message: 'ok', data: { remarks: remarkViews(id) } } }
+      const text = String((body && body.content) == null ? '' : body.content).trim().slice(0, 2000)
+      writeAnnotation(n, text)
+      return { status: 200, payload: { code: 0, message: 'ok', data: { remarks: [] } } }
     }
+
+    // ——— 第 25.4 / 25.5 节：置顶、提醒（按账号） ———
     if (tail === '/pin' && (method === 'post' || method === 'delete')) {
       if (method === 'post') PINS.add(pinKey(id))
       else PINS.delete(pinKey(id))
@@ -783,41 +1383,75 @@ function handle(method, path, query, body) {
       payload: { code: 0, message: 'ok', data: { ok: true, elapsedMs: 412, model: 'mock-model', message: '[mock] 连通性测试假数据' } }
     }
   }
-  if (m === '/backups' && method === 'get') {
+  // ——— 备份（月份汇总 / 留存 / 删除 / 明细 / 手动备份） ———
+  if (m === '/backups/status' && method === 'get') {
+    return { status: 200, payload: { code: 0, message: 'ok', data: backupStatusView() } }
+  }
+  if (m === '/backups/months' && method === 'get') {
+    const rows = BACKUP_MONTHS.map(backupMonthView).sort((a, b) => (a.period < b.period ? 1 : -1))
+    return { status: 200, payload: { code: 0, message: 'ok', data: rows } }
+  }
+  if ((match = m.match(/^\/backups\/months\/(\d{4}-\d{2})\/retain$/)) && method === 'post') {
+    const mo = BACKUP_MONTHS.find((x) => x.period === match[1])
+    if (!mo) return { status: 200, payload: { code: 1, message: '该月份不存在', data: null } }
+    mo.retain = body && (body.retain === true || body.retain === 1) ? 1 : 0
+    return { status: 200, payload: { code: 0, message: 'ok', data: backupMonthView(mo) } }
+  }
+  if ((match = m.match(/^\/backups\/months\/(\d{4}-\d{2})$/)) && method === 'delete') {
+    const idx = BACKUP_MONTHS.findIndex((x) => x.period === match[1])
+    if (idx < 0) return { status: 200, payload: { code: 1, message: '该月份不存在', data: null } }
+    if (BACKUP_MONTHS[idx].retain === 1) {
+      return { status: 200, payload: { code: 1, message: '该月已设为留存，请先取消留存', data: null } }
+    }
+    const removed = BACKUP_MONTHS.splice(idx, 1)[0]
     return {
       status: 200,
-      payload: {
-        code: 0,
-        message: 'ok',
-        data: [
-          {
-            id: 2,
-            backupType: 'ROLLING',
-            filePath: 'backups/rolling.sql.gz',
-            sizeBytes: 1543221,
-            startedAt: fmt(new Date(Date.now() - 60000)),
-            finishedAt: fmt(new Date()),
-            status: 'OK',
-            message: '[mock]'
-          },
-          {
-            id: 1,
-            backupType: 'YEARLY',
-            filePath: 'backups/yearly/2026.sql.gz',
-            sizeBytes: 2048000,
-            startedAt: fmt(new Date(Date.now() - 86400000)),
-            finishedAt: fmt(new Date(Date.now() - 86390000)),
-            status: 'OK',
-            message: '[mock]'
-          }
-        ]
-      }
+      payload: { code: 0, message: 'ok', data: { success: true, period: removed.period, files: removed.files.length } }
     }
   }
-  if ((m === '/backups/run' || m === '/backups/yearly') && method === 'post') {
+  if (m === '/backups' && method === 'get') {
+    const period = query.period
+    let rows = []
+    BACKUP_MONTHS.forEach((mo) => {
+      if (!period || period === mo.period) rows.push(...mo.files)
+    })
+    rows = rows.sort((a, b) => b.id - a.id)
+    return { status: 200, payload: { code: 0, message: 'ok', data: period ? rows : rows.slice(0, 30) } }
+  }
+  if (m === '/backups/manual' && method === 'post') {
+    const now = new Date()
+    const period = currentPeriod()
+    const ts = `${now.getFullYear()}${PAD(now.getMonth() + 1)}${PAD(now.getDate())}${PAD(now.getHours())}${PAD(
+      now.getMinutes()
+    )}${PAD(now.getSeconds())}`
+    let mo = BACKUP_MONTHS.find((x) => x.period === period)
+    if (!mo) {
+      mo = { period, retain: 0, files: [] }
+      BACKUP_MONTHS.unshift(mo)
+    }
+    const rec = backupFile(period, `manual-${ts}.sql.gz`, 'MANUAL', 1543221, fmt(now))
+    mo.files.unshift(rec)
+    return { status: 200, payload: { code: 0, message: 'ok', data: rec } }
+  }
+  if (m === '/backups/run' && method === 'post') {
+    const now = new Date()
+    const period = currentPeriod()
+    const day = `${period}-${PAD(now.getDate())}`
+    let mo = BACKUP_MONTHS.find((x) => x.period === period)
+    if (!mo) {
+      mo = { period, retain: 0, files: [] }
+      BACKUP_MONTHS.unshift(mo)
+    }
+    const name = `daily-${day}.sql.gz`
+    const rec = backupFile(period, name, 'ROLLING', 1543221, fmt(now))
+    mo.files = mo.files.filter((f) => baseNameOf(f.filePath) !== name)
+    mo.files.unshift(rec)
+    return { status: 200, payload: { code: 0, message: 'ok', data: rec } }
+  }
+  if (m === '/backups/yearly' && method === 'post') {
     return { status: 200, payload: { code: 0, message: 'ok', data: { success: true } } }
   }
-  // ——— 增补 v2 第 25.3 节：公共勤务统计（共享表，改/删仅限本人行） ———
+  // ——— 公差勤务统计（共享表，改/删仅限本人行） ———
   if (m === '/duty-stats' || m.startsWith('/duty-stats/')) {
     const u = currentUser()
     const view = (r) => ({ ...r, mine: Number(r.ownerUserId) === Number(u.id) })
@@ -865,7 +1499,7 @@ function handle(method, path, query, body) {
     }
   }
 
-  // ——— 增补 v2 第 26 节：参会任务统计表（技术组专属） ———
+  // ——— 参会任务统计表（技术组专属） ———
   if (m === '/attend' || m.startsWith('/attend/')) {
     const u = currentUser()
     const isTech = u.role === 'DEPT' && String(u.orgName || '').includes('技术组')
@@ -927,7 +1561,7 @@ function handle(method, path, query, body) {
     }
   }
 
-  // ——— 经常性工作（增补 v2 §32.3 / §48 / §49：完成本周期 → 下一周期；停用；完成历史） ———
+  // ——— 经常性工作 ———
   if (m === '/routine-tasks' || m.startsWith('/routine-tasks/')) {
     const doneMatch = m.match(/^\/routine-tasks\/(\d+)\/done$/)
     const disableMatch = m.match(/^\/routine-tasks\/(\d+)\/disable$/)
@@ -969,7 +1603,7 @@ function handle(method, path, query, body) {
       ROUTINE_TASKS.push(t)
       return { status: 200, payload: { code: 0, message: 'ok', data: routineView(t) } }
     }
-    // §49.2：完成本周期 —— 写 lastDoneAt/nextFrom、done 保持 0、追加一条完成记录
+    // ：完成本周期 —— 写 lastDoneAt/nextFrom、done 保持 0、追加一条完成记录
     if (doneMatch && method === 'post') {
       const t = ROUTINE_TASKS.find((x) => x.id === +doneMatch[1])
       if (!t) return { status: 200, payload: { code: 404, message: '该条不存在', data: null } }
@@ -992,7 +1626,7 @@ function handle(method, path, query, body) {
       })
       return { status: 200, payload: { code: 0, message: 'ok', data: routineView(t) } }
     }
-    // §49.4：停用 / 启用
+    // ：停用 / 启用
     if ((disableMatch || enableMatch) && method === 'post') {
       const id = +(disableMatch ? disableMatch[1] : enableMatch[1])
       const t = ROUTINE_TASKS.find((x) => x.id === id)
@@ -1000,7 +1634,7 @@ function handle(method, path, query, body) {
       t.enabled = !!enableMatch
       return { status: 200, payload: { code: 0, message: 'ok', data: routineView(t) } }
     }
-    // §49.3：最近完成记录（默认 5 条，doneAt 倒序）
+    // ：最近完成记录（默认 5 条，doneAt 倒序）
     if (logsMatch && method === 'get') {
       const id = +logsMatch[1]
       const t = ROUTINE_TASKS.find((x) => x.id === id)
@@ -1031,25 +1665,132 @@ function handle(method, path, query, body) {
     }
   }
 
+  // ——— 近期事项（按 orgId 隔离，ADMIN 403，GUEST 只读） ———
+  if (m === '/recent-items' || m.startsWith('/recent-items/')) {
+    const me = currentUser()
+    if (me.role === 'ADMIN') {
+      return { status: 200, payload: { code: 403, message: '管理员不使用近期事项', data: null } }
+    }
+    if (!me.orgId) {
+      return { status: 200, payload: { code: 403, message: '当前账号未绑定单位，无法使用近期事项', data: null } }
+    }
+    if (m === '/recent-items' && method === 'get') {
+      return { status: 200, payload: { code: 0, message: 'ok', data: recentList(me.orgId, query) } }
+    }
+    if (m === '/recent-items' && method === 'post') {
+      if (me.role === 'GUEST') {
+        return { status: 200, payload: { code: 403, message: '领导账号为只读', data: null } }
+      }
+      return { status: 200, payload: { code: 0, message: 'ok', data: recentCreate(me, body) } }
+    }
+    const arcMatch = m.match(/^\/recent-items\/(\d+)\/archive$/)
+    if (arcMatch && method === 'post') {
+      if (me.role === 'GUEST') {
+        return { status: 200, payload: { code: 403, message: '领导账号为只读', data: null } }
+      }
+      const r = findRecent(me.orgId, +arcMatch[1])
+      if (!r) return { status: 200, payload: { code: 404, message: '事项不存在', data: null } }
+      r.archived = !!(body && body.archived)
+      r.updatedAt = nowStr()
+      return { status: 200, payload: { code: 0, message: 'ok', data: recentView(r) } }
+    }
+    const idMatch2 = m.match(/^\/recent-items\/(\d+)$/)
+    if (idMatch2) {
+      if (me.role === 'GUEST') {
+        return { status: 200, payload: { code: 403, message: '领导账号为只读', data: null } }
+      }
+      const r = findRecent(me.orgId, +idMatch2[1])
+      if (!r) return { status: 200, payload: { code: 404, message: '事项不存在', data: null } }
+      if (method === 'put') {
+        Object.assign(r, recentFields(body, r))
+        r.updatedAt = nowStr()
+        return { status: 200, payload: { code: 0, message: 'ok', data: recentView(r) } }
+      }
+      if (method === 'delete') {
+        RECENT_ITEMS.splice(RECENT_ITEMS.indexOf(r), 1)
+        return { status: 200, payload: { code: 0, message: 'ok', data: null } }
+      }
+    }
+  }
+
   return { status: 404, payload: { code: 404, message: `[mock] 未实现的接口：${method.toUpperCase()} ${m}`, data: null } }
 }
 
-/** 备注视图（按更新顺序；mock 用插入顺序） */
-function remarkViews(noticeId) {
-  const map = REMARKS.get(noticeId) || {}
-  return Object.keys(map).map((uid) => {
-    const u = USERS.find((x) => x.id === +uid) || {}
-    const role = ROLE_BY_USERNAME[u.username] || {}
-    return {
-      userId: +uid,
-      orgName: role.orgName || u.orgName || '未知单位',
-      displayName: role.displayName || u.displayName || '',
-      content: map[uid]
-    }
-  })
+// ——— 近期事项假数据（按 orgId 隔离） ———
+const RECENT_ITEMS = [
+  { id: 1, orgId: 1, title: '冬季战备值班表上报', category: '军事', itemDate: todayStr(), progress: 'DONE', keyPoints: '已按要求上报，值班表经中心负责人签批；跟办人：值班员。', content: '按上级要求上报冬季值班表。', archived: false, creatorName: '中心值班员', createdAt: nowStr(), updatedAt: nowStr() },
+  { id: 2, orgId: 1, title: '装备换季保养落实', category: '后勤', itemDate: todayStr(), progress: 'DOING', keyPoints: '已完成 60%，本周五前全部完成；责任人：赵部门负责人。', content: '换季保养计划与进度台账。', archived: false, creatorName: '中心值班员', createdAt: nowStr(), updatedAt: nowStr() },
+  { id: 3, orgId: 1, title: '政治教育材料领取与传达', category: '政工', itemDate: todayStr(), progress: 'PENDING', keyPoints: '材料已到中心部，待下发到各部门。', content: '', archived: false, creatorName: '中心值班员', createdAt: nowStr(), updatedAt: nowStr() },
+  { id: 4, orgId: 1, title: '上月安全大检查整改（已归档）', category: '其他', itemDate: '2026-11-01', progress: 'DONE', keyPoints: '问题 3 项全部整改完毕，已归档留痕。', content: '', archived: true, creatorName: '中心值班员', createdAt: nowStr(), updatedAt: nowStr() },
+  { id: 5, orgId: 2, title: '一部内务检查整改', category: '其他', itemDate: todayStr(), progress: 'DOING', keyPoints: '抽检发现问题 2 项，正在整改。', content: '', archived: false, creatorName: '一部值班员', createdAt: nowStr(), updatedAt: nowStr() },
+  { id: 6, orgId: 4, title: '通信设备季度巡检', category: '军事', itemDate: todayStr(), progress: 'PENDING', keyPoints: '计划下周一开展，需协调两人配合。', content: '', archived: false, creatorName: '技术组值班员', createdAt: nowStr(), updatedAt: nowStr() }
+]
+let nextRecentId = 100
+
+const RECENT_PROGRESS_TEXT = { PENDING: '未落实', DOING: '落实中', DONE: '已落实' }
+
+function recentView(r) {
+  return { ...r, progressText: RECENT_PROGRESS_TEXT[r.progress] || '未落实' }
 }
 
-/** 提前提示量（天）：契约 §32.3 / §48.3 */
+function recentFields(body, base) {
+  const b = body || {}
+  const out = {}
+  if (b.title !== undefined) out.title = String(b.title || '').trim()
+  if (b.category !== undefined) out.category = String(b.category || '').trim()
+  if (b.itemDate !== undefined) out.itemDate = b.itemDate || todayStr()
+  if (b.progress !== undefined) out.progress = b.progress || 'PENDING'
+  if (b.keyPoints !== undefined) out.keyPoints = b.keyPoints || ''
+  if (b.content !== undefined) out.content = b.content || ''
+  if (base && out.itemDate === undefined) out.itemDate = base.itemDate
+  return out
+}
+
+function recentCreate(me, body) {
+  const r = {
+    id: ++nextRecentId,
+    orgId: me.orgId,
+    title: '',
+    category: '',
+    itemDate: todayStr(),
+    progress: 'PENDING',
+    keyPoints: '',
+    content: '',
+    archived: false,
+    creatorName: me.displayName || me.username,
+    createdAt: nowStr(),
+    updatedAt: nowStr(),
+    ...recentFields(body, null)
+  }
+  RECENT_ITEMS.push(r)
+  return recentView(r)
+}
+
+function findRecent(orgId, id) {
+  return RECENT_ITEMS.find((r) => r.id === id && r.orgId === orgId) || null
+}
+
+function recentList(orgId, query) {
+  const arch = String(query.archived == null ? '0' : query.archived)
+  const kw = String(query.keyword || '').trim().toLowerCase()
+  const cat = String(query.category || '').trim()
+  const pg = String(query.progress || '').trim().toUpperCase()
+  const items = RECENT_ITEMS
+    .filter((r) => r.orgId === orgId)
+    .filter((r) => (arch === 'all' ? true : arch === '1' ? !!r.archived : !r.archived))
+    .filter((r) => (cat ? (r.category || '') === cat : true))
+    .filter((r) => (pg ? r.progress === pg : true))
+    .filter((r) => {
+      if (!kw) return true
+      const hay = `${r.title || ''}\n${r.content || ''}\n${r.keyPoints || ''}`.toLowerCase()
+      return hay.includes(kw)
+    })
+    .sort((a, b) => String(b.itemDate || '').localeCompare(String(a.itemDate || '')) || b.id - a.id)
+    .map(recentView)
+  return { items, total: items.length }
+}
+
+/** 提前提示量（天）：契约 / */
 const ROUTINE_AHEAD_DAYS = { DAILY: 0, WEEKLY: 1, MONTHLY: 3, QUARTERLY: 7, HALFYEARLY: 7, YEARLY: 7 }
 
 function todayStr() {
@@ -1057,7 +1798,7 @@ function todayStr() {
   return `${d.getFullYear()}-${PAD(d.getMonth() + 1)}-${PAD(d.getDate())}`
 }
 
-/** 'yyyy-MM-dd HH:mm:ss'（契约 §49.2 的 lastDoneAt / 完成记录 doneAt 口径） */
+/** 'yyyy-MM-dd HH:mm:ss'（契约 的 lastDoneAt / 完成记录 doneAt 口径） */
 function nowStr() {
   const d = new Date()
   return `${todayStr()} ${PAD(d.getHours())}:${PAD(d.getMinutes())}:${PAD(d.getSeconds())}`
@@ -1078,7 +1819,7 @@ function addDaysStr(str, n) {
 let nextRoutineId = 1
 let routineLogId = 0
 const ROUTINE_TASKS = []
-/** 完成记录（§49.3）：{id,taskId,dueDate,doneAt,doneBy,title}，新的在前 */
+/** 完成记录：{id,taskId,dueDate,doneAt,doneBy,title}，新的在前 */
 const ROUTINE_LOGS = []
 
 function seedRoutine(o) {
@@ -1105,16 +1846,16 @@ function isRoutineEnabled(t) {
 // 旧口径样本（无 dueRule）：改造前录入的数据继续按「无规则」解析路径显示与滚动
 seedRoutine({ title: '每日交接班（旧数据·无规则）', cycle: 'DAILY', period: 'AM', dueDate: todayStr(), dueTime: '08:00' })
 seedRoutine({ title: '每周一报送值班表', cycle: 'WEEKLY', dueRule: 'W1', dueTime: '09:00' })
-seedRoutine({ title: '每月底上报应急值班计划', cycle: 'MONTHLY', dueRule: 'M_END', dueTime: '17:00' })
+seedRoutine({ title: '每月底上报战备值班计划', cycle: 'MONTHLY', dueRule: 'M_END', dueTime: '17:00' })
 seedRoutine({ title: '每季度末整理装备台账', cycle: 'QUARTERLY', dueRule: 'Q_END', dueTime: '16:00' })
 seedRoutine({ title: '每年年初制定年度值班方案', cycle: 'YEARLY', dueRule: 'Y_START', dueTime: '09:00' })
 // 每日、今天到点 → 默认就是「提示中」行（黄底 + 置顶），用于验证「完成本期」
 seedRoutine({ title: '每日晚饭后清点装备', cycle: 'DAILY', period: 'EVENING', dueDate: todayStr(), dueTime: '00:10' })
-// 已停用样本（§49.4）：默认列表不显示，勾「显示已停用」才出现
+// 已停用样本：默认列表不显示，勾「显示已停用」才出现
 seedRoutine({ title: '已停用的旧制度：每周五检查值班日志', cycle: 'WEEKLY', dueRule: 'W5', dueTime: '15:00', enabled: false })
 
 /**
- * 契约 §49.2 的 mock 侧解析：anchor = max(today, next_from)；
+ * 契约 的 mock 侧解析：anchor = max(today, next_from)；
  * 有规则 → 从 anchor 起第一个满足规则的日期；DAILY 按天滚动；其余无规则退回 due_date。
  * 解析结果 == today 且 lastDoneAt 也是 today → 顺延一个周期（完成后当天不再提示）。
  */
@@ -1144,7 +1885,7 @@ function routineResolve(t) {
 
 const ROUTINE_LEAD = { DAILY: 0, WEEKLY: 1, MONTHLY: 3, QUARTERLY: 7, HALFYEARLY: 7, YEARLY: 7 }
 
-/** 契约 §49.2/§49.3 的列表视图（字段名与后端 RoutineTaskService.view 对齐） */
+/** 契约 /的列表视图（字段名与后端 RoutineTaskService.view 对齐） */
 function routineView(t) {
   const cycle = String(t.cycle || 'DAILY').toUpperCase()
   const rule = t.dueRule ? String(t.dueRule).toUpperCase() : ''

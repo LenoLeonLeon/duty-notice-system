@@ -25,7 +25,7 @@
     <main class="main">
       <slot />
     </main>
-    <!-- 增补 v2 第 25.5 节：到点提醒（进入页面查一次 + 每 60 秒一次），挂在这里对全站生效 -->
+    <!-- 到点提醒（进入页面查一次 + 每 60 秒一次），挂在这里对全站生效 -->
     <ReminderWatcher />
   </div>
 </template>
@@ -41,23 +41,27 @@ const route = useRoute()
 const router = useRouter()
 
 const menus = computed(() => {
-  // 增补 v2 第 33.3 节：访客（GUEST）的导航按其归属单位（中心 / 连 / 技术组）显示，
-  // 与对应角色完全一致 —— 唯一差别是页面内所有写操作被隐藏（§33.2）。
-  const campView = auth.isHq || auth.isVisitorCamp
+  // 访客（GUEST）的导航按其归属单位（中心 / 部门 / 技术组）显示，
+  // 与对应角色完全一致 —— 唯一差别是页面内所有写操作被隐藏。
+  const campView = auth.isCamp || auth.isVisitorCamp
   const unitView = auth.isUnit || auth.isVisitorUnit
   const techView = auth.isTechView
 
   const base = [{ path: '/notices', label: '通知' }]
-  // 增补 v2 第 35.3 节：「事项记录」对所有登录账号显示（原来只有中心与访客）
+  // 「通知态势」仅访客可见，紧跟在「通知」之后
+  if (auth.isVisitor) base.push({ path: '/notice-dashboard', label: '通知态势' })
+  // 「事项记录」对所有登录账号显示（原来只有中心与访客）
   if (auth.isLoggedIn) base.push({ path: '/item-records', label: '事项记录' })
-  // 增补 v2 第 25.1 / 31.4 / 33.3 节：周工作安排对中心、部门、技术组与全部访客可见
+  // 第 25.1 / 31.4 / 33.3 节：周工作安排对中心、分队、技术组与全部访客可见
   if (campView || unitView || auth.isVisitorTech) base.push({ path: '/weekly-plan', label: '周工作安排' })
-  // 增补 v2 第 27.1 节：「会议统计」已下线，技术组只剩参会任务统计表
+  // 「会议统计」已下线，技术组只剩参会任务统计表
   if (techView) base.push({ path: '/attend-stats', label: '参会任务统计表' })
-  // 增补 v2 第 25.3 节：公共勤务统计是共享表，所有账号可见
-  if (auth.isLoggedIn) base.push({ path: '/duty-stats', label: '公共勤务' })
-  // 增补 v2 第 37.1 节：人员管理紧接「公共勤务」，ADMIN/HQ/DEPT 与访客均可见（访客只读）
+  // 公差勤务统计是共享表，所有账号可见
+  if (auth.isLoggedIn) base.push({ path: '/duty-stats', label: '公差勤务' })
+  // 人员管理紧接「公差勤务」，ADMIN/HQ/DEPT 与访客均可见（访客只读）
   if (auth.isLoggedIn) base.push({ path: '/personnel', label: '人员管理' })
+  // 「近期事项」紧跟「人员管理」；中心/部门/技术组与领导（只读）可见，管理员不使用
+  if (auth.isLoggedIn && !auth.isAdmin) base.push({ path: '/recent-items', label: '近期事项' })
   if (auth.isAdmin) {
     base.push({ path: '/admin/users', label: '账号管理' })
     // 契约 17.1：「AI 配置」不再单列，已并入「系统维护」页的 Tab

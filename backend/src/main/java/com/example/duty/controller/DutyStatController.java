@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 公共勤务统计（增补 v2 §25.3）：共享表，所有账号可见全部，改/删仅限本人录入的那一行。
+ * 公差勤务统计：共享表，所有账号可见全部，改/删仅限本人录入的那一行。
  */
 @RestController
 @RequestMapping("/api/duty-stats")

@@ -11,7 +11,7 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 
 /**
- * 「有改动」标记（增补 v2 §32.4）：某条通知被写了备注之后，
+ * 「有改动」标记：某条通知被写了备注之后，
  * 除写备注者本人外的每个相关账号各留一行，列表显示「有改动」标签，
  * 该账号自己打开详情即删除他自己的那一行 —— 各账号独立清除。
  */

@@ -23,7 +23,7 @@ import java.util.Map;
 @Service
 public class UserService {
 
-    /** 增补 v2 §31.4：role 新增 GUEST（访客）。 */
+    /** role 新增 GUEST（访客）。 */
     private static final List<String> ROLES = List.of("ADMIN", "HQ", "DEPT", "GUEST");
 
     private final SysUserRepository userRepo;
@@ -76,7 +76,7 @@ public class UserService {
         u.setDisplayName(Json.strOr(body, username, "displayName", "display_name"));
         u.setRole(normalizeRole(Json.str(body, "role")));
         u.setOrgId(validateOrg(Json.lng(body, "orgId", "org_id")));
-        // 增补 v2 §33.1：创建访客必须指定归属单位（可见范围由它推导）
+        // 创建访客必须指定归属单位（可见范围由它推导）
         if ("GUEST".equals(u.getRole()) && u.getOrgId() == null) {
             throw new BizException(BizException.BAD_REQUEST, "访客必须指定归属单位");
         }
@@ -118,7 +118,7 @@ public class UserService {
         if (body != null && (body.containsKey("orgId") || body.containsKey("org_id"))) {
             u.setOrgId(validateOrg(Json.lng(body, "orgId", "org_id")));
         }
-        // 增补 v2 §33.1：改完仍是访客却没了归属单位 → 拒绝
+        // 改完仍是访客却没了归属单位 → 拒绝
         if ("GUEST".equals(u.getRole()) && u.getOrgId() == null) {
             throw new BizException(BizException.BAD_REQUEST, "访客必须指定归属单位");
         }

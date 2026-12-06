@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 
 /**
- * 周工作安排的一行（增补 v2 §24.4）：一行 = 一件事 + 对应人员，严格一一对应。
+ * 周工作安排的一行：一行 = 一件事 + 对应人员，严格一一对应。
  */
 @Entity
 @Table(name = "week_plan_item")

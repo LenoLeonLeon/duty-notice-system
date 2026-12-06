@@ -1,6 +1,6 @@
 <template>
   <div class="tab-body">
-    <!-- §43.2 在位率统计条（紧跟 Tab 下方，切换组织同步刷新；不参与列设置与表格滚动） -->
+    <!-- 在位率统计条（紧跟 Tab 下方，切换组织同步刷新；不参与列设置与表格滚动） -->
     <InPlaceRateBar :org-id="orgFilter" />
 
     <!-- 顶部工具条：组织筛选 / 人员类别 / 关键字 / 列设置 / 导出 / 导入 / 新增 -->
@@ -17,7 +17,7 @@
           <el-option label="全部" value="" />
           <el-option v-for="o in orgs" :key="o.id" :label="o.name" :value="o.id" />
         </el-select>
-        <!-- §42.3 人员类别筛选：全部 / 管理人员 / 基层员工 / 未分类 → personType=MANAGER|STAFF|NONE -->
+        <!-- 人员类别筛选：全部 / 干部 / 战士 / 未分类 → personType=OFFICER|SOLDIER|NONE -->
         <el-select
           v-model="personTypeFilter"
           class="f-type"
@@ -72,7 +72,7 @@
       <div class="err-row">
         <span>
           原因：{{ loadError || '接口未就绪' }}。你在这里看到的行来自本机 localStorage，
-          增删改只写本地；后端 §37.4 接口就绪后点「重试」即自动切回真实数据。
+          增删改只写本地；后端 接口就绪后点「重试」即自动切回真实数据。
         </span>
         <el-button link type="primary" @click="retry">重试</el-button>
         <el-button link type="danger" @click="clearLocal">清空本地兜底数据</el-button>
@@ -101,7 +101,7 @@
       data-testid="import-error"
     />
 
-    <!-- 表格：列多时在这层容器内部横向滚动；序号列与姓名列 sticky（§37.5） -->
+    <!-- 表格：列多时在这层容器内部横向滚动；序号列与姓名列 sticky-->
     <el-alert
       v-if="loadError && !fallback"
       class="notice"
@@ -117,11 +117,14 @@
     </el-alert>
 
     <div v-if="!loadError || fallback" class="table-shell">
-      <!-- §50.2 悬浮左右箭头：左右各留 44px 热区，按钮垂直居中，不遮挡表格内容 -->
+      <!-- / 悬浮左右箭头：固定悬浮在视口垂直中央，横向贴表格左右边缘；
+           表格不在视口内时隐藏。位置由 useTableScrollNav 实时计算。 -->
       <button
+        v-show="navVisible"
         type="button"
         class="float-nav float-left"
         :class="{ 'is-off': !canScrollLeft }"
+        :style="navStyleLeft"
         :disabled="!canScrollLeft"
         aria-label="向左翻一列"
         title="向左翻一列"
@@ -131,9 +134,11 @@
         ◀
       </button>
       <button
+        v-show="navVisible"
         type="button"
         class="float-nav float-right"
         :class="{ 'is-off': !canScrollRight }"
+        :style="navStyleRight"
         :disabled="!canScrollRight"
         aria-label="向右翻一列"
         title="向右翻一列"
@@ -169,7 +174,7 @@
                 :class="statusPillClass(row)">{{ statusText(row) || '—' }}</span>
           <span v-else-if="col.isStatus" class="cell-text">{{ statusField(row, col.key) || '—' }}</span>
           <span v-else-if="col.isCustom" class="cell-text">{{ customValue(row, col.key) || '—' }}</span>
-          <!-- §42.3 人员类别：管理人员 / 基层员工 / — -->
+          <!-- 人员类别：干部 / 战士 / — -->
           <span v-else-if="col.key === 'personType'" class="cell-text" data-testid="cell-person-type">
             {{ personTypeTextOf(row) }}
           </span>
@@ -224,12 +229,12 @@
       @move-column="moveColumn"
     />
 
-    <!-- §47.1 导入更新：部门/技术组只能导到本单位，单位锁定不可选 -->
+    <!-- 导入更新：分队/技术组只能导到本单位，单位锁定不可选 -->
     <el-dialog v-model="importVisible" title="导入更新人员" width="560px" append-to-body>
       <div class="imp-body">
         <div class="imp-label">导入到单位</div>
         <div v-if="unitLocked" class="imp-locked" data-testid="import-org-locked">
-          本单位：{{ ownOrgName }}（部门/技术组只能维护本单位，不可更改）
+          本单位：{{ ownOrgName }}（分队/技术组只能维护本单位，不可更改）
         </div>
         <el-select v-else v-model="importOrgId" class="imp-select" placeholder="选择单位" data-testid="import-org">
           <el-option v-for="o in orgs" :key="o.id" :label="o.name" :value="o.id" />
@@ -248,7 +253,7 @@
     <el-dialog v-model="formVisible" :title="editingId ? '编辑人员' : '新增人员'" width="880px" append-to-body top="6vh">
       <el-form :model="form" label-width="140px" class="edit-form">
         <div class="form-grid">
-          <!-- §47.1：部门/技术组只能维护本单位 → 单位字段置灰，固定自己单位 -->
+          <!-- ：分队/技术组只能维护本单位 → 单位字段置灰，固定自己单位 -->
           <el-form-item label="所属单位">
             <el-select
               v-model="form.orgId"
@@ -263,7 +268,7 @@
           <el-form-item v-for="col in EDITABLE_FIXED_COLUMNS" :key="col.key" :label="col.label">
             <el-input v-model="form[col.key]" placeholder="可空" />
           </el-form-item>
-          <!-- §42.3 编辑弹窗的人员类别下拉（管理人员 / 基层员工 / 未分类），可手工改 -->
+          <!-- 编辑弹窗的人员类别下拉（干部 / 战士 / 未分类），可手工改 -->
           <el-form-item label="人员类别">
             <el-select v-model="form.personType" placeholder="未分类" style="width: 100%" data-testid="form-person-type">
               <el-option v-for="o in personTypeChoices" :key="o.value" :label="o.label" :value="o.value" />
@@ -283,8 +288,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useTableScrollNav } from '../../utils/useTableScrollNav.js'
 import { orgApi, personApi } from '../../api/index.js'
 import { useAuthStore } from '../../stores/auth.js'
 import { envelopeFromBlob, filenameFromDisposition, saveBlob } from '../../utils/download.js'
@@ -293,7 +299,7 @@ import {
   FIXED_COLUMNS,
   PERSON_TYPE_FILTER_OPTIONS,
   PERSON_TYPE_OPTIONS,
-  UNIT_OPTIONS,
+  DEPT_OPTIONS,
   buildCsvBlob,
   loadColumnOrder,
   loadHiddenColumns,
@@ -313,13 +319,13 @@ import InPlaceRateBar from './InPlaceRateBar.vue'
 const auth = useAuthStore()
 /**
  * 人员信息维护权限：
- * - §37.1 中心/管理员可维护任意单位；
- * - §47.1 部门/技术组（DEPT）可维护本单位（后端强制 orgId=本单位）；
+ * - 中心/管理员可维护任意单位；
+ * - 分队/技术组（DEPT）可维护本单位（后端强制 orgId=本单位）；
  * - 访客（GUEST）只读，全部隐藏。
  */
-const canEdit = computed(() => auth.isAdmin || auth.isHq || auth.isUnit)
-/** §47.1 部门/技术组：单位字段锁死为本单位 */
-const unitLocked = computed(() => !auth.isAdmin && !auth.isHq && auth.isUnit)
+const canEdit = computed(() => auth.isAdmin || auth.isCamp || auth.isUnit)
+/** 分队/技术组：单位字段锁死为本单位 */
+const unitLocked = computed(() => !auth.isAdmin && !auth.isCamp && auth.isUnit)
 const ownOrgId = computed(() => (unitLocked.value && auth.orgId ? Number(auth.orgId) : null))
 const ownOrgName = computed(() => {
   if (!unitLocked.value) return ''
@@ -327,14 +333,14 @@ const ownOrgName = computed(() => {
   return hit?.name || auth.orgName || '本单位'
 })
 
-const orgs = ref(UNIT_OPTIONS.map((o) => ({ id: o.id, name: o.name })))
+const orgs = ref(DEPT_OPTIONS.map((o) => ({ id: o.id, name: o.name })))
 const orgFilter = ref('')
 const keyword = ref('')
-/** §42.3 人员类别筛选：''＝全部，MANAGER / STAFF / NONE */
+/** 人员类别筛选：''＝全部，OFFICER / SOLDIER / NONE */
 const personTypeFilter = ref('')
 /** 顶部筛选的选项（含「全部」） */
 const personTypeOptions = PERSON_TYPE_FILTER_OPTIONS
-/** 弹窗下拉的选项（管理人员 / 基层员工 / 未分类，没有「全部」） */
+/** 弹窗下拉的选项（干部 / 战士 / 未分类，没有「全部」） */
 const personTypeChoices = PERSON_TYPE_OPTIONS
 const page = ref(1)
 const size = ref(50)
@@ -352,10 +358,10 @@ const hiddenKeys = ref(STATUS_COLUMNS.filter((c) => !c.defaultVisible).map((c) =
 const settingsVisible = ref(false)
 const addingColumn = ref(false)
 
-/** 本地内置的 16 个固定列（顺序＝§37.2） */
+/** 本地内置的 16 个固定列（顺序＝） */
 const fallbackColumns = computed(() => FIXED_COLUMNS.map((c) => ({ ...c })))
 
-/** §47.3 列顺序（按账号记忆）：序号列永远最前，其余按用户调过的先后，未出现过的列排末尾 */
+/** 列顺序（按账号记忆）：序号列永远最前，其余按用户调过的先后，未出现过的列排末尾 */
 const columnOrder = ref([])
 
 function applyOrder(cols) {
@@ -369,11 +375,17 @@ function applyOrder(cols) {
       return ia - ib
     })
   }
-  const seqIdx = arr.findIndex((c) => c.key === 'seq')
-  if (seqIdx > 0) {
-    const [seq] = arr.splice(seqIdx, 1)
-    arr.unshift(seq)
+  // ：序号 + 姓名 永远占据最前两列 —— 它们是冻结列（sticky left:0 / 92px），
+  // 中间一旦插进别的列，冻结块就不连续，横向滚动时姓名会被非冻结列盖住
+  const hoist = (key, index) => {
+    const i = arr.findIndex((c) => c.key === key)
+    if (i > index) {
+      const [col] = arr.splice(i, 1)
+      arr.splice(index, 0, col)
+    }
   }
+  hoist('seq', 0)
+  hoist('name', 1)
   return arr
 }
 
@@ -423,7 +435,7 @@ const customFormColumns = computed(() =>
 const storeOrgKey = computed(() => (orgFilter.value === '' ? 'all' : orgFilter.value))
 const storeUserKey = computed(() => auth.user?.username || 'anon')
 
-/** §47.3：列顺序按账号记忆（换账号立刻换一套顺序） */
+/** ：列顺序按账号记忆（换账号立刻换一套顺序） */
 function reloadColumnOrder() {
   columnOrder.value = loadColumnOrder(storeUserKey.value)
 }
@@ -477,72 +489,19 @@ function onToggleColumn(key, checked) {
   persistHidden()
 }
 
-/* ————— §47.2 左右箭头翻列（只滚这张表） ————— */
+/* ————— / 左右箭头翻列（只滚这张表，固定悬浮在视口） ————— */
 const tableRef = ref(null)
-const canScrollLeft = ref(false)
-const canScrollRight = ref(false)
-let scrollerEl = null
-
-/** Element Plus 的横向滚动容器：优先 el-scrollbar__wrap，退回 body-wrapper */
-function findScroller() {
-  const root = tableRef.value?.$el
-  if (!root) return null
-  const cands = root.querySelectorAll('.el-scrollbar__wrap, .el-table__body-wrapper')
-  for (const el of cands) {
-    if (el && el.scrollWidth > el.clientWidth + 1) return el
-  }
-  return cands[0] || null
-}
-
-function updateScrollState() {
-  const el = scrollerEl
-  if (!el) {
-    canScrollLeft.value = false
-    canScrollRight.value = false
-    return
-  }
-  canScrollLeft.value = el.scrollLeft > 1
-  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-}
-
-function onTableScroll() {
-  updateScrollState()
-}
-
-/** 绑定滚动容器（表格重建 / 列变化后需要重绑） */
-async function bindScroller() {
-  await nextTick()
-  const el = findScroller()
-  if (!el) return
-  if (scrollerEl !== el) {
-    scrollerEl?.removeEventListener('scroll', onTableScroll)
-    scrollerEl = el
-    el.addEventListener('scroll', onTableScroll, { passive: true })
-  }
-  updateScrollState()
-}
-
 /** 一次滚一列宽：取当前可见列的平均宽度（退不到就用 120） */
 function oneColumnWidth() {
   const widths = visibleColumns.value.map((c) => Number(c.width)).filter((n) => n > 0)
   if (!widths.length) return 120
   return Math.max(80, Math.round(widths.reduce((a, b) => a + b, 0) / widths.length))
 }
-
-function scrollOneColumn(dir) {
-  if (!scrollerEl) bindScroller()
-  const el = scrollerEl
-  if (!el) return
-  const max = el.scrollWidth - el.clientWidth
-  const target = Math.max(0, Math.min(max, el.scrollLeft + dir * oneColumnWidth()))
-  if (typeof el.scrollTo === 'function') el.scrollTo({ left: target, behavior: 'smooth' })
-  else el.scrollLeft = target
-  // 平滑滚动要一会儿才停；结束后刷一次两端状态
-  window.setTimeout(updateScrollState, 420)
-}
+const { canScrollLeft, canScrollRight, navVisible, navStyleLeft, navStyleRight, scrollOneColumn, bindScroller } =
+  useTableScrollNav(tableRef, oneColumnWidth)
 
 /* ————— 单元格取值 ————— */
-/** §39：当前状态的展示文案（分类·类型） */
+/** ：当前状态的展示文案（分类·类型） */
 function statusText(row) {
   const st = row && row.status
   if (!st) return ''
@@ -551,7 +510,7 @@ function statusText(row) {
   return c && ty ? `${c}·${ty}` : (c || ty)
 }
 
-/** §39：状态各列取值 */
+/** ：状态各列取值 */
 function statusField(row, key) {
   const st = row && row.status
   if (!st) return ''
@@ -563,7 +522,7 @@ function statusField(row, key) {
   return ''
 }
 
-/** §39：状态格底色（只给这一格上色，不整行染） */
+/** ：状态格底色（只给这一格上色，不整行染） */
 function statusPillClass(row) {
   const c = row && row.status && row.status.rowColor
   if (c === 'YELLOW') return 'st-yellow'
@@ -582,7 +541,7 @@ function pick(row, col) {
   return v === undefined || v === null ? '' : v
 }
 
-/** 自定义列的值：后端放在 extras 里（§37.2 person_extra），也兼容扁平返回 */
+/** 自定义列的值：后端放在 extras 里（person_extra），也兼容扁平返回 */
 function customValue(row, colKey) {
   if (!row) return ''
   const ex = row.extras || row.extra || null
@@ -623,7 +582,7 @@ function applyLocal() {
   let arr = localStore.persons()
   const orgId = Number(orgFilter.value || 0)
   if (orgId) arr = arr.filter((r) => Number(r.orgId) === orgId)
-  // §42.3：兜底数据也要按人员类别筛（接口不可用时界面口径不能变）
+  // ：兜底数据也要按人员类别筛（接口不可用时界面口径不能变）
   const t = personTypeFilter.value
   if (t) {
     arr = arr.filter((r) => {
@@ -715,7 +674,7 @@ function onOrgChange() {
   reload()
 }
 
-/** §42.3 人员类别筛选变化 → 重新按 personType 请求（兜底模式在前端筛） */
+/** 人员类别筛选变化 → 重新按 personType 请求（兜底模式在前端筛） */
 function onPersonTypeChange() {
   page.value = 1
   reload()
@@ -800,14 +759,14 @@ function resetForm() {
   EDITABLE_FIXED_COLUMNS.forEach((c) => {
     form[c.key] = ''
   })
-  // §42.3：人员类别默认「未分类」＝不写库（后端 body 里 null 表示未分类）
+  // ：人员类别默认「未分类」＝不写库（后端 body 里 null 表示未分类）
   form.personType = ''
-  // §47.1：部门/技术组固定本单位，中心/管理员按当前筛选或自己单位兜底
+  // ：分队/技术组固定本单位，中心/管理员按当前筛选或自己单位兜底
   form.orgId = unitLocked.value && ownOrgId.value
     ? ownOrgId.value
     : orgFilter.value !== ''
       ? Number(orgFilter.value)
-      : auth.orgId || UNIT_OPTIONS[0].id
+      : auth.orgId || DEPT_OPTIONS[0].id
   customFormColumns.value.forEach((c) => {
     formExtra[c.key] = ''
   })
@@ -826,11 +785,11 @@ function openEdit(row) {
     form[c.key] = pick(row, c)
   })
   form.orgId = row.orgId ?? form.orgId
-  // §47.1：部门/技术组提交的单位一律是本单位（后端强制收口，前端先对齐显示）
+  // ：分队/技术组提交的单位一律是本单位（后端强制收口，前端先对齐显示）
   if (unitLocked.value && ownOrgId.value) form.orgId = ownOrgId.value
-  // §42.3：下拉预填当前值（后端 personType 为 null／未分类 → NONE，保存时再转 null）
+  // ：下拉预填当前值（后端 personType 为 null／未分类 → NONE，保存时再转 null）
   const code = String(row.personType ?? row.person_type ?? '').toUpperCase()
-  form.personType = code === 'MANAGER' || code === 'STAFF' ? code : 'NONE'
+  form.personType = code === 'OFFICER' || code === 'SOLDIER' ? code : 'NONE'
   customFormColumns.value.forEach((c) => {
     formExtra[c.key] = customValue(row, c.key) || ''
   })
@@ -838,15 +797,15 @@ function openEdit(row) {
 }
 
 function buildPayload() {
-  // §47.1：DEPT 提交的 orgId 强制本单位（后端另有一道 403/改写，前端不给他别的选择）
+  // ：DEPT 提交的 orgId 强制本单位（后端另有一道 403/改写，前端不给他别的选择）
   const orgId = unitLocked.value && ownOrgId.value ? ownOrgId.value : Number(form.orgId) || null
   const payload = { orgId }
   EDITABLE_FIXED_COLUMNS.forEach((c) => {
     payload[c.key] = form[c.key] ?? ''
   })
-  // §42.3：NONE＝未分类，后端按「不落库」处理（§42.1 未分类存 null）
-  payload.personType = form.personType === 'MANAGER' || form.personType === 'STAFF' ? form.personType : null
-  // 自定义列的值走后端的 extras（§37.2 person_extra）
+  // ：NONE＝未分类，后端按「不落库」处理（未分类存 null）
+  payload.personType = form.personType === 'OFFICER' || form.personType === 'SOLDIER' ? form.personType : null
+  // 自定义列的值走后端的 extras（person_extra）
   payload.extras = { ...formExtra }
   return payload
 }
@@ -943,7 +902,7 @@ function noteExport(info) {
 
 async function doExport() {
   exporting.value = true
-  // §47.3：导出列顺序＝界面可见列顺序（隐藏列不导出）
+  // ：导出列顺序＝界面可见列顺序（隐藏列不导出）
   const colKeys = visibleColumns.value.map((c) => c.key).join(',')
   try {
     let res = null
@@ -975,7 +934,7 @@ async function doExport() {
       row.seq ?? rowIndex(i),
       ...custom.map((c) => {
         if (c.isCustom) return customValue(row, c.key)
-        // §42.4：人员类别按中文导出（管理人员/基层员工/未分类），与后端表头口径一致
+        // ：人员类别按中文导出（干部/战士/未分类），与后端表头口径一致
         if (c.key === 'personType') {
           const txt = personTypeTextOf(row)
           return txt === '—' ? '未分类' : txt
@@ -1000,7 +959,7 @@ const fileInput = ref(null)
 const importing = ref(false)
 const importResult = ref(null)
 const importError = ref('')
-/** §47.1 导入目标单位：部门/技术组锁定本单位，中心/管理员可挑 */
+/** 导入目标单位：分队/技术组锁定本单位，中心/管理员可挑 */
 const importVisible = ref(false)
 const importOrgId = ref(null)
 
@@ -1051,8 +1010,8 @@ async function doImport(file) {
     ElMessage.error(bad)
     return
   }
-  // §37.2：导入必须落到一个具体单位（后端按 orgId + 证件号 upsert）。
-  // §47.1：部门/技术组一律锁本单位（后端也会强制改写/403），中心/管理员在弹窗里挑。
+  // ：导入必须落到一个具体单位（后端按 orgId + 证件号 upsert）。
+  // ：分队/技术组一律锁本单位（后端也会强制改写/403），中心/管理员在弹窗里挑。
   const targetOrg = unitLocked.value
     ? ownOrgId.value
     : importOrgId.value
@@ -1074,8 +1033,8 @@ async function doImport(file) {
       data = await personApi.import(file, targetOrg)
     } catch (e) {
       if (!isNotReady(e)) throw e
-      importError.value = `导入接口暂不可用（${e?.message || '接口未就绪'}）：文件已通过格式校验，但后端 §37.4 的 POST /api/persons/import 就绪前无法写库。请后端接口上线后重试。`
-      ElMessage.error('导入接口暂不可用（后端 §37.4 尚未实现）')
+      importError.value = `导入接口暂不可用（${e?.message || '接口未就绪'}）：文件已通过格式校验，但后端 的 POST /api/persons/import 就绪前无法写库。请后端接口上线后重试。`
+      ElMessage.error('导入接口暂不可用（后端 尚未实现）')
       return
     }
     const inserted = Number(data?.inserted ?? 0)
@@ -1107,24 +1066,14 @@ watch(
 watch([rows, visibleColumns], () => bindScroller())
 watch(settingsVisible, () => bindScroller())
 
-function onWindowResize() {
-  updateScrollState()
-}
-
 onMounted(async () => {
   await loadOrgs()
   await loadColumns()
-  // §47.1：部门/技术组只看本单位（中心/管理员看全部）
+  // ：分队/技术组只看本单位（中心/管理员看全部）
   if (auth.isUnit && auth.orgId) orgFilter.value = Number(auth.orgId)
   loadHidden()
   await reload()
   await bindScroller()
-  window.addEventListener('resize', onWindowResize)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', onWindowResize)
-  scrollerEl?.removeEventListener('scroll', onTableScroll)
 })
 
 defineExpose({
@@ -1178,15 +1127,17 @@ defineExpose({
   width: 280px;
 }
 
-/* ————— §50.2 悬浮左右箭头：左右 44px 热区 + 圆形半透明深蓝按钮（垂直居中） ————— */
+/* ————— 悬浮左右箭头：左右 44px 热区 + 圆形半透明深蓝按钮（垂直居中） ————— */
 .table-shell {
   position: relative;
   padding: 0 44px;
 }
 
 .float-nav {
-  position: absolute;
-  top: 50%;
+  /* ：固定悬浮在视口垂直中央（top 由 JS 给 50vh），横向贴表格左右边缘，
+     不再随页面滚动跑出屏幕 */
+  position: fixed;
+  z-index: 12;
   transform: translateY(-50%);
   width: 40px;
   height: 40px;
@@ -1203,7 +1154,6 @@ defineExpose({
   border-radius: 50%;
   box-shadow: 0 2px 8px rgba(15, 40, 64, 0.22);
   cursor: pointer;
-  z-index: 6;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
@@ -1212,11 +1162,12 @@ defineExpose({
 }
 
 .float-left {
-  left: 0;
+  /* left 由 useTableScrollNav 按表格左边缘实时写入内联样式 */
+  left: 8px;
 }
 
 .float-right {
-  right: 0;
+  right: 8px;
 }
 
 /* 到两端淡出置灰（仍占位，不会让表格宽度跳动） */
@@ -1327,7 +1278,7 @@ defineExpose({
 }
 
 /* ——— 序号 / 姓名 手动 sticky ———
-   §37.2 的列顺序是「序号、证件号、姓名…」，姓名不是行首连续列，
+   的列顺序是「序号、证件号、姓名…」，姓名不是行首连续列，
    Element Plus 的 fixed 只能固定在行首连续列上，所以用 CSS sticky 手工指定 left。 */
 .person-table :deep(th.pin-1),
 .person-table :deep(td.pin-1),
@@ -1373,7 +1324,7 @@ defineExpose({
   box-shadow: -2px 0 4px -2px rgba(31, 78, 121, 0.28);
 }
 
-/* §39：当前状态小胶囊（只给这一格上色） */
+/* ：当前状态小胶囊（只给这一格上色） */
 .status-pill {
   display: inline-block;
   padding: 2px 10px;

@@ -6,14 +6,16 @@ import com.example.duty.common.Json;
 import com.example.duty.common.ScopeService;
 import com.example.duty.entity.BackupRecord;
 import com.example.duty.entity.Notice;
+import com.example.duty.entity.NoticeAnnotation;
 import com.example.duty.entity.NoticeChanged;
 import com.example.duty.entity.NoticeNode;
 import com.example.duty.entity.NoticePin;
 import com.example.duty.entity.NoticeRecipient;
-import com.example.duty.entity.NoticeRemark;
 import com.example.duty.entity.NoticeReminder;
+import com.example.duty.entity.NoticeUrge;
 import com.example.duty.entity.Org;
 import com.example.duty.entity.SysUser;
+import com.example.duty.repo.NoticeAnnotationRepository;
 import com.example.duty.repo.NoticeChangedRepository;
 import com.example.duty.repo.NoticeNodeRepository;
 import com.example.duty.repo.NoticePinRepository;
@@ -21,6 +23,7 @@ import com.example.duty.repo.NoticeRecipientRepository;
 import com.example.duty.repo.NoticeRemarkRepository;
 import com.example.duty.repo.NoticeReminderRepository;
 import com.example.duty.repo.NoticeRepository;
+import com.example.duty.repo.NoticeUrgeRepository;
 import com.example.duty.repo.OrgRepository;
 import com.example.duty.repo.SysUserRepository;
 import jakarta.persistence.EntityManager;
@@ -57,8 +60,8 @@ public class NoticeService {
 
     private static final Logger log = LoggerFactory.getLogger(NoticeService.class);
 
-    private static final Set<String> CATEGORIES = Set.of("安全生产", "宣传文化", "物资保障", "其他");
-    /** 增补 v2 §34.2 第 6 条：列表 size 上限 100 */
+    private static final Set<String> CATEGORIES = Set.of("军事", "政工", "后勤", "其他");
+    /** 第 6 条：列表 size 上限 100 */
     private static final int PAGE_SIZE_MAX = 100;
 
     private static final Map<String, String> STATUS_TEXT = Map.of(
@@ -67,35 +70,47 @@ public class NoticeService {
             NoticeRecipient.ACCEPTED, "已受理",
             NoticeRecipient.DONE, "已完成");
 
+    /** 批示级别文案：level 入库快照，展示只做映射，不按组织名现算 */
+    private static final Map<String, String> LEVEL_TEXT = Map.of(
+            NoticeAnnotation.LEVEL_HQ, "中心级",
+            NoticeAnnotation.LEVEL_DEPT, "部门级",
+            NoticeAnnotation.LEVEL_TECH, "技术组");
+
     private final NoticeRepository noticeRepo;
     private final NoticeNodeRepository nodeRepo;
     private final NoticeRecipientRepository recRepo;
     private final OrgRepository orgRepo;
     private final SysUserRepository userRepo;
     private final NoticeRemarkRepository remarkRepo;
+    /** 领导（GUEST）批示，独立于备注的通道 */
+    private final NoticeAnnotationRepository annotationRepo;
+    /** 领导（GUEST）催办，只增不改不删 */
+    private final NoticeUrgeRepository urgeRepo;
     private final NoticePinRepository pinRepo;
     private final NoticeReminderRepository reminderRepo;
-    /** 增补 v2 §32.4：「有改动」标记 */
+    /** 「有改动」标记 */
     private final NoticeChangedRepository changedRepo;
     private final BackupService backupService;
     private final LogService logService;
-    /** 增补 v2 §33.1：访客可见范围按 org_id 推导 */
+    /** 访客可见范围按 org_id 推导 */
     private final ScopeService scope;
     private final EntityManager em;
-    /** 批量逐条独立事务（增补 v2 §19.3）：某条失败只回滚它自己 */
+    /** 批量逐条独立事务：某条失败只回滚它自己 */
     private final TransactionTemplate batchTx;
 
     /** R3 长期/短期阈值（天），可配置 */
     @Value("${app.notice.long-threshold-days:3}")
     private int longThresholdDays;
 
-    /** 回收站保留天数（增补 v2 §18.3），超期由定时任务物理删除 */
+    /** 回收站保留天数，超期由定时任务物理删除 */
     @Value("${app.notice.recycle-retain-days:3}")
     private int recycleRetainDays;
 
     public NoticeService(NoticeRepository noticeRepo, NoticeNodeRepository nodeRepo,
                          NoticeRecipientRepository recRepo, OrgRepository orgRepo,
                          SysUserRepository userRepo, NoticeRemarkRepository remarkRepo,
+                         NoticeAnnotationRepository annotationRepo,
+                         NoticeUrgeRepository urgeRepo,
                          NoticePinRepository pinRepo, NoticeReminderRepository reminderRepo,
                          NoticeChangedRepository changedRepo, BackupService backupService,
                          LogService logService, ScopeService scope, EntityManager em,
@@ -106,6 +121,8 @@ public class NoticeService {
         this.orgRepo = orgRepo;
         this.userRepo = userRepo;
         this.remarkRepo = remarkRepo;
+        this.annotationRepo = annotationRepo;
+        this.urgeRepo = urgeRepo;
         this.pinRepo = pinRepo;
         this.reminderRepo = reminderRepo;
         this.changedRepo = changedRepo;
@@ -119,9 +136,25 @@ public class NoticeService {
 
     // ==================== 查询参数 ====================
 
-    /** 列表查询参数（对应契约 §6 GET /api/notices 的 query）。 */
+    /**
+     * 列表查询参数（对应契约 GET /api/notices 的 query）。
+     * <p>{@code unaccepted}：部门级「只看未受理」，只对 {@code DEPT} 生效。
+     */
     public record ListQuery(String tab, List<String> workTypes, String view, String sort,
-                            String order, String keyword, int page, int size) {
+                            String order, String keyword, int page, int size, boolean unaccepted) {
+    }
+
+    /**
+     * ：`unaccepted` 只对 {@code DEPT}（部门 / 技术组）生效，
+     * {@code ADMIN}/{@code HQ}/{@code GUEST} 传了也忽略（按原逻辑返回，不报错）。
+     *
+     * @return 需要按「本单位未受理」过滤的组织 id；{@code null} = 不筛
+     */
+    private Long unacceptedOrgId(ListQuery q, AuthContext.CurrentUser u, Long unitOrgId) {
+        if (!q.unaccepted() || !u.isUnit() || unitOrgId == null) {
+            return null;
+        }
+        return unitOrgId;
     }
 
     // ==================== 列表 ====================
@@ -132,11 +165,11 @@ public class NoticeService {
         String sort = "nodeTime".equalsIgnoreCase(q.sort()) ? "nodeTime" : "createdAt";
         String order = "asc".equalsIgnoreCase(q.order()) ? "asc" : "desc";
         int page = Math.max(1, q.page());
-        // 增补 v2 §34.2 第 6 条：分页上限 100，防一次拉全表
+        // 第 6 条：分页上限 100，防一次拉全表
         int size = Math.min(PAGE_SIZE_MAX, Math.max(1, q.size()));
-        // 增补 v2 §33.1：部门与「部门级访客」都只看接收单位含本单位的通知；中心级（含中心级访客）不限
+        // 分队与「部门级访客」都只看接收单位含本单位的通知；中心级（含中心级访客）不限
         Long unitOrgId = scope.readOrgId(u);
-        if (!scope.isHqLevel(u) && unitOrgId == null) {
+        if (!scope.isCampLevel(u) && unitOrgId == null) {
             throw new BizException(BizException.FORBIDDEN, "当前账号未绑定单位，无法查看通知");
         }
         List<String> workTypes = q.workTypes() == null ? List.of() : q.workTypes().stream()
@@ -144,38 +177,47 @@ public class NoticeService {
 
         // 1) 基础条件（Tab + 关键字 + 可见范围）
         Map<String, Object> baseParams = new HashMap<>();
-        String baseWhere = buildWhere(tab, q.keyword(), unitOrgId, null, baseParams, u.userId());
+        Long unacceptedFilter = unacceptedOrgId(q, u, unitOrgId);
+        String baseWhere = buildWhere(tab, q.keyword(), unitOrgId, null, baseParams, u.userId(),
+                unacceptedFilter);
 
         // 2) 读取时重算归类（R3），保证 workTypes 过滤与展示一致
         List<Long> scopeIds = queryIds(baseWhere, baseParams);
         refreshWorkTypes(scopeIds);
 
-        // 3) 部门：本单位未查看 → 已查看（R1，同一请求内完成）
-        //    增补 v2 §33.2：访客只读，部门级访客读列表时**不**动 recipient（否则会替本单位账号改状态）
+        // 3) 分队：本单位未查看 → 已查看（R1，同一请求内完成）
+        //    访客只读，部门级访客读列表时**不**动 recipient（否则会替本单位账号改状态）
         if (unitOrgId != null && !u.isVisitor()) {
             markViewed(unitOrgId, baseWhere, baseParams);
         }
 
         // 4) 带类型筛选的总数与当前页 id（排序在 SQL 层完成，跨页一致）
         Map<String, Object> params = new HashMap<>(baseParams);
-        String where = buildWhere(tab, q.keyword(), unitOrgId, workTypes, params, u.userId());
+        String where = buildWhere(tab, q.keyword(), unitOrgId, workTypes, params, u.userId(),
+                unacceptedFilter);
         long total = count(where, params);
         String orderBy = buildOrder(sort, order, unitOrgId != null);
         List<Long> pageIds = queryPageIds(where, params, orderBy, size, (page - 1) * size,
                 unitOrgId, u.userId());
 
         // 5) 组装
-        Map<Long, String> orgNames = orgNameMap();
+        // ：note 合成批注要按录入人归属推导级别 → 组织表整页只读一次（仍非 N+1）
+        Map<Long, Org> orgsById = orgByIdMap();
+        Map<Long, String> orgNames = orgNamesOf(orgsById);
         Map<Long, Notice> noticeById = new HashMap<>();
         for (Notice n : noticeRepo.findByIdIn(pageIds)) {
             noticeById.put(n.getId(), n);
         }
+        // ：录入人（note 作者）同样整页一次批量取（非 N+1）
+        Map<Long, SysUser> noteAuthorMap = noteAuthors(noticeById.values());
         Map<Long, List<NoticeNode>> nodesByNotice = groupNodes(pageIds);
         Map<Long, List<NoticeRecipient>> recsByNotice = groupRecipients(pageIds);
-        // §27.4：备注一页一次批量查（不 N+1）
-        Map<Long, List<NoticeRemark>> remarksByNotice = groupRemarks(pageIds);
+        // ：批注一页一次批量查（不 N+1）；remarks 已无数据源，恒空
+        Map<Long, List<NoticeAnnotation>> annotationsByNotice = groupAnnotations(pageIds);
+        // ：催办同样一页一次批量查（按 createdAt 倒序），逐行只做内存过滤，不再回库
+        Map<Long, List<NoticeUrge>> urgesByNotice = groupUrges(pageIds);
         Set<Long> pinnedIds = pinnedNoticeIds(u.userId(), pageIds);
-        // §32.4：本页哪些通知对当前账号「有改动」（打开过详情即清掉，不会在这里出现）
+        // ：本页哪些通知对当前账号「有改动」（打开过详情即清掉，不会在这里出现）
         Set<Long> changedIds = changedNoticeIds(u.userId(), pageIds);
 
         boolean withContent = "full".equalsIgnoreCase(q.view());
@@ -200,7 +242,16 @@ public class NoticeService {
                 }
             }
             Map<String, Object> item = toItem(n, nodes, recs, orgNames, seq++, withContent, highlight);
-            item.put("remarks", remarkViews(remarksByNotice.getOrDefault(id, List.of())));
+            // ：remarks 保留字段但恒空数组（兼容旧前端，不再有数据源）；
+            // annotations = 该查看者可见、且 level != HQ 的批注（中心级统一由 note 承载）
+            item.put("remarks", List.of());
+            item.put("annotations", annotationViews(annotationsByNotice.getOrDefault(id, List.of()), u,
+                    n, orgNames, orgsById, noteAuthorMap));
+            // ：本行「查看者可见的」催办条数与最近一次催办时间（0 与 null 也返回，前端好判断）
+            List<NoticeUrge> myUrges = visibleUrges(urgesByNotice.getOrDefault(id, List.of()), u);
+            item.put("urgeCount", myUrges.size());
+            item.put("lastUrgedAt", myUrges.isEmpty()
+                    ? null : DateParser.format(myUrges.get(0).getCreatedAt()));
             item.put("pinned", pinnedIds.contains(id));
             item.put("hasChanged", changedIds.contains(id));
             items.add(item);
@@ -242,22 +293,29 @@ public class NoticeService {
             n.setWorkTypeChanged(Boolean.FALSE);
             noticeRepo.save(n);
         }
-        // §32.4：打开详情清除当前账号在这个通知上的「有改动」标记（各账号独立）
+        // ：打开详情清除当前账号在这个通知上的「有改动」标记（各账号独立）
         boolean hasChanged = changedRepo.existsByNoticeIdAndUserId(id, u.userId());
         if (clearTypeChanged && hasChanged) {
             changedRepo.deleteByNoticeIdAndUserId(id, u.userId());
             hasChanged = false;
         }
         List<NoticeRecipient> recs = recRepo.findByNoticeIdOrderByOrgIdAsc(id);
-        Map<String, Object> m = toItem(n, nodes, recs, orgNameMap(), 1, true, false);
-        m.put("canEdit", u.isHq());
-        m.put("canRemind", u.isHq());
-        m.put("canComplete", u.isHq() && !Boolean.TRUE.equals(n.getComplete()));
-        // 增补 v2 §25.2 / §25.4：备注（所有人可见）与本人置顶状态
-        m.put("remarks", remarkViews(id));
+        Map<Long, Org> orgsById = orgByIdMap();
+        Map<Long, String> orgNames = orgNamesOf(orgsById);
+        Map<String, Object> m = toItem(n, nodes, recs, orgNames, 1, true, false);
+        m.put("canEdit", u.isCamp());
+        m.put("canRemind", u.isCamp());
+        m.put("canComplete", u.isCamp() && !Boolean.TRUE.equals(n.getComplete()));
+        // 备注与批示合并为「批注」—— remarks 恒空（兼容字段），
+        // annotations 只给「查看者可见且 level != HQ」的行，中心级统一由 note 承载
+        m.put("remarks", List.of());
+        m.put("annotations", annotationViews(groupAnnotations(List.of(id)).getOrDefault(id, List.of()),
+                u, n, orgNames, orgsById, noteAuthors(List.of(n))));
+        // 催办记录（同样按查看者可见性过滤，createdAt 倒序）
+        m.put("urges", urgeViews(id, u, orgNames));
         m.put("pinned", pinRepo.existsByNoticeIdAndUserId(id, u.userId()));
         m.put("scope", n.getScope() == null ? Notice.SCOPE_SHARED : n.getScope());
-        // §25.5：本人对该通知设置的提醒时间（刷新后仍要能显示）
+        // ：本人对该通知设置的提醒时间（刷新后仍要能显示）
         NoticeReminder myReminder = reminderRepo.findByNoticeIdAndUserId(id, u.userId()).orElse(null);
         String remindAtText = null;
         if (myReminder != null && myReminder.getRemindAt() != null) {
@@ -269,23 +327,226 @@ public class NoticeService {
         return m;
     }
 
-    /** 备注列表（§25.2）：按更新时间升序，每条带 userId / orgName / displayName / content。 */
-    private List<Map<String, Object>> remarkViews(Long noticeId) {
-        return remarkViews(remarkRepo.findByNoticeIdOrderByUpdatedAtAscIdAsc(noticeId));
+    /**
+     * 批注批量取数：整页一次查询（{@code created_at} 升序）后按通知分组，
+     * **不做 N+1**；详情只传一个 id 时同样走这一条查询。
+     */
+    private Map<Long, List<NoticeAnnotation>> groupAnnotations(java.util.Collection<Long> noticeIds) {
+        Map<Long, List<NoticeAnnotation>> map = new HashMap<>();
+        if (noticeIds == null || noticeIds.isEmpty()) {
+            return map;
+        }
+        List<NoticeAnnotation> rows = em.createQuery(
+                        "select a from NoticeAnnotation a where a.noticeId in :ids "
+                                + "order by a.createdAt asc, a.id asc", NoticeAnnotation.class)
+                .setParameter("ids", noticeIds)
+                .getResultList();
+        for (NoticeAnnotation a : rows) {
+            map.computeIfAbsent(a.getNoticeId(), k -> new ArrayList<>()).add(a);
+        }
+        return map;
     }
 
-    /** 已取到的备注行 → 视图（§27.4 列表复用，避免为每条通知再查一次）。 */
-    private List<Map<String, Object>> remarkViews(List<NoticeRemark> rows) {
+    /**
+     * 批注列表：按 {@code createdAt} 升序，级别文案由 level 映射而来。
+     * <p>：{@code notice.note} 在这里**内存合成**一条普通批注（带 {@code isNote:true}）——
+     * 作者=录入人、级别=录入人归属级别、时间=通知 {@code createdAt}，与其它批注一起按
+     * {@code createdAt} 升序插入（合成行通常排最前）；列表与详情走同一段代码，因此两处口径一致。
+     * <p>只返回**查看者可见**的（{@link #visibleToViewer}）；**不排除 {@code level=HQ}**（定案）——
+     * 中心级领导也是领导，必须在批注区看到自己那条；中心级账号写批注一律落到 {@code note}，
+     * 迁移也跳过中心级作者的 remark，因此不会与 {@code note} 重复。
+     */
+    private List<Map<String, Object>> annotationViews(List<NoticeAnnotation> rows, AuthContext.CurrentUser u,
+                                                     Notice n, Map<Long, String> orgNames,
+                                                     Map<Long, Org> orgsById,
+                                                     Map<Long, SysUser> noteAuthorMap) {
+        Map<String, Object> noteView = noteAnnotationView(n, u, orgNames, orgsById, noteAuthorMap);
+        LocalDateTime noteAt = noteView == null ? null : n.getCreatedAt();
         List<Map<String, Object>> out = new ArrayList<>();
-        for (NoticeRemark r : rows) {
+        boolean noteInserted = noteView == null;
+        for (NoticeAnnotation a : rows) {
+            if (!visibleToViewer(a.getLevel(), a.getOrgId(), u)) {
+                continue;
+            }
+            // 合成行按 createdAt 归位；同刻时合成行在前（它就是通知录入那一刻）
+            if (!noteInserted && noteAt != null && a.getCreatedAt() != null
+                    && a.getCreatedAt().isAfter(noteAt)) {
+                out.add(noteView);
+                noteInserted = true;
+            }
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("userId", r.getUserId());
-            m.put("orgName", r.getOrgName());
-            m.put("displayName", r.getDisplayName());
-            m.put("content", r.getContent());
+            m.put("userId", a.getUserId());
+            m.put("orgId", a.getOrgId());
+            m.put("orgName", a.getOrgName());
+            m.put("displayName", a.getDisplayName());
+            m.put("level", a.getLevel());
+            m.put("levelText", levelText(a.getLevel()));
+            m.put("content", a.getContent());
+            m.put("createdAt", DateParser.format(a.getCreatedAt()));
+            m.put("updatedAt", DateParser.format(a.getUpdatedAt()));
+            out.add(m);
+        }
+        if (!noteInserted) {
+            out.add(noteView);
+        }
+        return out;
+    }
+
+    /**
+     * ：把 {@code notice.note} 合成成一条「普通批注」视图（{@code isNote:true}）；
+     * 没有 note、或该条批注对查看者不可见 → 返回 {@code null}（不出现）。
+     * <p>级别按**录入人归属组织**推导（与读范围 {@link ScopeService} 同口径）：
+     * 根组织或 {@code level=2} → {@code HQ}；组织名含「技术组」→ {@code TECH}；其余 → {@code DEPT}。
+     * 之后的可见性与其它批注完全一致（{@link #visibleToViewer}）：中心级录入→全场可见；
+     * 分队录入→只有同组织账号可见（分队私有通知，其批注仅本单位可见）。
+     * <p>作者信息全部来自已批量取到的 {@code noteAuthorMap} / {@code orgsById}，不再回库。
+     */
+    private Map<String, Object> noteAnnotationView(Notice n, AuthContext.CurrentUser u,
+                                                   Map<Long, String> orgNames,
+                                                   Map<Long, Org> orgsById,
+                                                   Map<Long, SysUser> noteAuthorMap) {
+        if (n == null || n.getNote() == null || n.getNote().isBlank()) {
+            return null;
+        }
+        SysUser author = n.getCreatorId() == null ? null : noteAuthorMap.get(n.getCreatorId());
+        Long orgId = author == null ? null : author.getOrgId();
+        Org org = orgId == null ? null : orgsById.get(orgId);
+        String orgName = org == null ? null : org.getName();
+        String level = noteLevelOf(org);
+        if (!visibleToViewer(level, orgId, u)) {
+            return null;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("userId", n.getCreatorId());
+        m.put("orgId", orgId);
+        m.put("orgName", orgName);
+        m.put("displayName", displayNameOfUser(author));
+        m.put("level", level);
+        m.put("levelText", levelText(level));
+        m.put("content", n.getNote());
+        m.put("createdAt", DateParser.format(n.getCreatedAt()));
+        m.put("updatedAt", DateParser.format(n.getUpdatedAt()));
+        m.put("isNote", Boolean.TRUE);
+        return m;
+    }
+
+    /** ：录入人级别推导——根组织或 {@code level=2} → 中心级；组织名含「技术组」→ 技术组；其余部门级。 */
+    private String noteLevelOf(Org org) {
+        if (org == null || org.getParentId() == null || Integer.valueOf(2).equals(org.getLevel())) {
+            return NoticeAnnotation.LEVEL_HQ;
+        }
+        String name = org.getName();
+        if (name != null && name.contains(ScopeService.TECH_ROOM)) {
+            return NoticeAnnotation.LEVEL_TECH;
+        }
+        return NoticeAnnotation.LEVEL_DEPT;
+    }
+
+    /** 姓名口径与 {@link #displayNameOf(Long)} 一致，但直接用批量取到的实体，避免列表里 N+1。 */
+    private String displayNameOfUser(SysUser su) {
+        if (su == null) {
+            return null;
+        }
+        return su.getDisplayName() == null || su.getDisplayName().isBlank()
+                ? su.getUsername() : su.getDisplayName();
+    }
+
+    /** ：note 作者（按 creatorId）整页一次批量取，逐行只在内存里查表（不 N+1）。 */
+    private Map<Long, SysUser> noteAuthors(java.util.Collection<Notice> notices) {
+        Set<Long> ids = new HashSet<>();
+        for (Notice n : notices) {
+            if (n.getCreatorId() != null && n.getNote() != null && !n.getNote().isBlank()) {
+                ids.add(n.getCreatorId());
+            }
+        }
+        Map<Long, SysUser> map = new HashMap<>();
+        if (ids.isEmpty()) {
+            return map;
+        }
+        for (SysUser su : userRepo.findAllById(ids)) {
+            map.put(su.getId(), su);
+        }
+        return map;
+    }
+
+    /** 组织表整次请求只读一次（级别推导要 level/parentId，不逐行回库）。 */
+    private Map<Long, Org> orgByIdMap() {
+        Map<Long, Org> map = new HashMap<>();
+        for (Org o : orgRepo.findAll()) {
+            map.put(o.getId(), o);
+        }
+        return map;
+    }
+
+    private Map<Long, String> orgNamesOf(Map<Long, Org> orgsById) {
+        Map<Long, String> map = new HashMap<>();
+        for (Org o : orgsById.values()) {
+            map.put(o.getId(), o.getName());
+        }
+        return map;
+    }
+
+    /**
+     * 催办列表：可见性同批示，createdAt 倒序；
+     * 表里只快照 {@code org_id}，单位名按 org_id 现查映射表（不额外回库）。
+     */
+    private List<Map<String, Object>> urgeViews(Long noticeId, AuthContext.CurrentUser u,
+                                                Map<Long, String> orgNames) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (NoticeUrge g : visibleUrges(urgeRepo.findByNoticeIdOrderByCreatedAtDescIdDesc(noticeId), u)) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("userId", g.getUserId());
+            m.put("orgId", g.getOrgId());
+            m.put("orgName", g.getOrgId() == null ? null : orgNames.get(g.getOrgId()));
+            m.put("displayName", g.getDisplayName());
+            m.put("level", g.getLevel());
+            m.put("levelText", levelText(g.getLevel()));
+            m.put("content", g.getContent());
+            m.put("createdAt", DateParser.format(g.getCreatedAt()));
             out.add(m);
         }
         return out;
+    }
+
+    /**
+     * 可见性裁定（批示与催办同一口径，覆盖 的「全院可见」）：
+     * <ol>
+     *   <li>{@code level=HQ} 的批示/催办 → 所有账号可见（中心级及以下）</li>
+     *   <li>{@code org_id = 查看者 org_id} → 可见（同单位互通，如部门负责人与副部门负责人互见）</li>
+     *   <li>其它一律不可见（中心看不到部门/技术组，部门与技术组互不可见）</li>
+     * </ol>
+     * 管理员 {@code orgId} 为空 → 只落到第 1 条，即按中心级处理。
+     */
+    private boolean visibleToViewer(String level, Long orgId, AuthContext.CurrentUser u) {
+        if (NoticeAnnotation.LEVEL_HQ.equals(level)) {
+            return true;
+        }
+        return orgId != null && orgId.equals(u.orgId());
+    }
+
+    /** 已取到的催办行 → 查看者可见的那些（保持入参顺序，不改变排序）。 */
+    private List<NoticeUrge> visibleUrges(List<NoticeUrge> rows, AuthContext.CurrentUser u) {
+        List<NoticeUrge> out = new ArrayList<>();
+        for (NoticeUrge g : rows) {
+            if (visibleToViewer(g.getLevel(), g.getOrgId(), u)) {
+                out.add(g);
+            }
+        }
+        return out;
+    }
+
+    /** 快照 level → 文案：库里有值就映射，没有就原样返回，不按组织名现算。 */
+    private String levelText(String level) {
+        String text = level == null ? null : LEVEL_TEXT.get(level);
+        return text == null ? level : text;
+    }
+
+    /** 批示级别快照：写入时算一次入库，组织日后改名也不影响已在库里的值。 */
+    private String annotationLevelOf(AuthContext.CurrentUser u) {
+        if (scope.isTechRoom(u)) {
+            return NoticeAnnotation.LEVEL_TECH;
+        }
+        return scope.isCampLevel(u) ? NoticeAnnotation.LEVEL_HQ : NoticeAnnotation.LEVEL_DEPT;
     }
 
     // ==================== 录入 / 编辑 / 删除 ====================
@@ -299,7 +560,7 @@ public class NoticeService {
         n.setUpdatedAt(n.getCreatedAt());
         n.setComplete(Boolean.FALSE);
         n.setWorkTypeChanged(Boolean.FALSE);
-        // 增补 v2 §25.7：部门/技术组录入强制 PRIVATE 且接收单位固定为自己单位；
+        // 分队/技术组录入强制 PRIVATE 且接收单位固定为自己单位；
         // 中心/管理员保持现有行为（SHARED，按接收单位可见）。
         List<Long> orgIds;
         if (u.isUnit()) {
@@ -339,7 +600,7 @@ public class NoticeService {
         List<NoticeNode> nodes = nodeRepo.findByNoticeIdOrderByNodeTimeAscIdAsc(id);
         applyWorkType(n, classify(nodes));
         noticeRepo.save(n);
-        // §36.1：编辑保存 = 与写备注同一套触发（不做字段 diff，无改动也触发）
+        // ：编辑保存 = 与写备注同一套触发（不做字段 diff，无改动也触发）
         triggerContentChanged(n, u.userId());
         logService.write(u.userId(), u.username(), "UPDATE_NOTICE", "#" + id, n.getTitle());
         return detailView(id, u, false);
@@ -349,7 +610,7 @@ public class NoticeService {
     public void delete(Long id, AuthContext.CurrentUser u) {
         Notice n = mustGetActive(id);
         LocalDateTime now = LocalDateTime.now();
-        // 增补 v2 §18.3：不再物理删除，放入回收站（保留 recycleRetainDays 天后自动清除）
+        // 不再物理删除，放入回收站（保留 recycleRetainDays 天后自动清除）
         n.setDeleted(Boolean.TRUE);
         n.setDeletedAt(now);
         n.setDeletedBy(u.userId());
@@ -360,9 +621,9 @@ public class NoticeService {
         log.info("通知 #{}「{}」放入回收站，{} 天后自动清除", id, n.getTitle(), recycleRetainDays);
     }
 
-    // ==================== 回收站（增补 v2 §18.3） ====================
+    // ==================== 回收站 ====================
 
-    /** 回收站列表：按放入时间倒序，仅 HQ/ADMIN；PRIVATE 通知不进中心级视图（§25.7）。 */
+    /** 回收站列表：按放入时间倒序，仅 HQ/ADMIN；PRIVATE 通知不进中心级视图。 */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> recycle() {
         List<Notice> rows = noticeRepo.findRecycled().stream()
@@ -409,6 +670,8 @@ public class NoticeService {
             nodeRepo.deleteByNoticeId(n.getId());
             recRepo.deleteByNoticeId(n.getId());
             remarkRepo.deleteByNoticeId(n.getId());
+            annotationRepo.deleteByNoticeId(n.getId());
+            urgeRepo.deleteByNoticeId(n.getId());
             pinRepo.deleteByNoticeId(n.getId());
             reminderRepo.deleteByNoticeId(n.getId());
             noticeRepo.delete(n);
@@ -459,9 +722,11 @@ public class NoticeService {
         nodeRepo.deleteByNoticeId(id);
         recRepo.deleteByNoticeId(id);
         remarkRepo.deleteByNoticeId(id);
+        annotationRepo.deleteByNoticeId(id);
+        urgeRepo.deleteByNoticeId(id);
         pinRepo.deleteByNoticeId(id);
         reminderRepo.deleteByNoticeId(id);
-        // §32.4：物理删除时一并清掉「有改动」标记，不留孤儿行
+        // ：物理删除时一并清掉「有改动」标记，不留孤儿行
         changedRepo.deleteByNoticeId(id);
         noticeRepo.delete(n);
         logService.write(u.userId(), u.username(), "PURGE_NOTICE", "#" + id,
@@ -575,7 +840,7 @@ public class NoticeService {
         return detailView(id, u, false);
     }
 
-    // ==================== 部门受理 / 完成本单位 ====================
+    // ==================== 分队受理 / 完成本单位 ====================
 
     @Transactional
     public Map<String, Object> accept(Long id, AuthContext.CurrentUser u) {
@@ -665,7 +930,7 @@ public class NoticeService {
         return detailView(id, u, false);
     }
 
-    // ==================== 备注 / 置顶 / 提醒（增补 v2 §25.2 ~ §25.5，全部按账号） ====================
+    // ==================== 备注 / 置顶 / 提醒 ====================
 
     /** 本人置顶的通知 id 集合（列表标 pinned 用）。 */
     private Set<Long> pinnedNoticeIds(Long userId, List<Long> noticeIds) {
@@ -679,7 +944,7 @@ public class NoticeService {
         return out;
     }
 
-    /** 当前账号在这一页通知里的「有改动」通知 id（§32.4，一次批量查，不做 N+1）。 */
+    /** 当前账号在这一页通知里的「有改动」通知 id（，一次批量查，不做 N+1）。 */
     private Set<Long> changedNoticeIds(Long userId, List<Long> noticeIds) {
         Set<Long> out = new LinkedHashSet<>();
         if (userId == null || noticeIds == null || noticeIds.isEmpty()) {
@@ -692,7 +957,7 @@ public class NoticeService {
     }
 
     /**
-     * §32.4-1：写备注后该通知<b>所有</b>接收单位回到「未受理」——即四态起始态 UNVIEWED，
+     * -1：写备注后该通知<b>所有</b>接收单位回到「未受理」——即四态起始态 UNVIEWED，
      * 同时清空 accepted_at。既有四态语义不变（不新增状态值），单位需重新受理。
      * 不动 completed_at / remind_flag：契约只要求这两列。
      *
@@ -711,9 +976,9 @@ public class NoticeService {
     }
 
     /**
-     * §32.4-2：给除写备注者本人外的所有相关账号各插一行 notice_changed（去重）。
+     * -2：给除写备注者本人外的所有相关账号各插一行 notice_changed（去重）。
      * <p>「相关账号」= 能看到这条通知的账号：PRIVATE 通知只有创建者；
-     * 其余为中心/管理员/访客（与中心同口径可见）+ 该通知接收单位的部门/技术组账号。
+     * 其余为中心/管理员/访客（与中心同口径可见）+ 该通知接收单位的分队/技术组账号。
      * 已存在行的不重复插；停用账号不插。
      *
      * @return 本次新插入的行数
@@ -747,7 +1012,7 @@ public class NoticeService {
     }
 
     /**
-     * 「通知内容被改动」的统一触发口（§32.4 写备注 / §36.1 编辑保存共用，只此一份逻辑）：
+     * 「通知内容被改动」的统一触发口（写备注 / 编辑保存共用，只此一份逻辑）：
      * <ol>
      *   <li>该通知所有 {@code notice_recipient} 回 {@code UNVIEWED}，{@code accepted_at} 清空</li>
      *   <li>给除操作者本人外的相关账号各挂一行 {@code notice_changed}（去重）</li>
@@ -793,46 +1058,118 @@ public class NoticeService {
     }
 
     /**
-     * 写自己的备注（§25.2）：{@code content} 为空 = 删除自己那条；否则新增或覆盖，
-     * 绝不触碰别人的记录。
+     * 旧接口「写备注」：
+     * 内部原样转调 {@link #annotation}，落点与空内容语义与新接口完全一致，
+     * 只为防外部脚本断链而保留路由。{@code notice_remark} 不再写入。
      */
     @Transactional
     public Map<String, Object> remark(Long id, Map<String, Object> body, AuthContext.CurrentUser u) {
+        log.info("账号 {} 调用旧备注接口 PUT /notices/{}/remark，转调批注", u.username(), id);
+        return annotation(id, body, u);
+    }
+
+    /**
+     * 写批注。
+     * <ol>
+     *   <li>{@code ADMIN} / {@code HQ}（中心级）→ 更新 {@code notice.note}：
+     *       trim 后为空 = 清空为 {@code null}，超 2000 字截断（与列长一致）</li>
+     *   <li>{@code DEPT}（部门/技术组）与 {@code GUEST}（领导）→ 自己的 {@code notice_annotation} 行：
+     *       {@code level}/{@code org_id} 写入时快照，再写覆盖自己那条（{@code created_at} 不变、
+     *       {@code updated_at} 变），trim 后为空 = 删除自己那条</li>
+     * </ol>
+     * <p>与 的旧分界不同：起**非空写入都触发 {@link #triggerContentChanged}**
+     * （= 打回各单位签收状态 + 挂「有改动」标记），与旧备注行为一致；
+     * **清空 {@code note} / 删除自己那条不触发**（等于撤回文字，不是内容变更）。
+     */
+    @Transactional
+    public Map<String, Object> annotation(Long id, Map<String, Object> body, AuthContext.CurrentUser u) {
         Notice n = mustGetActive(id);
         assertVisible(n, u);
         String content = Json.str(body, "content");
-        NoticeRemark exist = remarkRepo.findByNoticeIdAndUserId(id, u.userId()).orElse(null);
-        if (content == null || content.isBlank()) {
-            if (exist != null) {
-                remarkRepo.delete(exist);
-                log.info("账号 {} 删除通知 #{} 的备注", u.username(), id);
-            }
+        String text = content == null ? "" : content.trim();
+        if (text.length() > 2000) {
+            text = text.substring(0, 2000);
+        }
+        // ：只有「非空写入」才算改了通知内容（清空/删除只是撤回文字）
+        boolean contentChanged = !text.isEmpty();
+        if (u.isCamp()) {
+            // 中心级批注 = notice.note（一条，）；留空保存 = 清空该列
+            n.setNote(text.isEmpty() ? null : text);
+            n.setUpdatedAt(LocalDateTime.now());
+            noticeRepo.save(n);
+            log.info("账号 {} 写入通知 #{} 的中心级批注（notice.note，{} 字）",
+                    u.username(), id, text.length());
         } else {
-            String text = content.trim();
-            if (text.length() > 2000) {
-                text = text.substring(0, 2000);
+            NoticeAnnotation row = annotationRepo.findByNoticeIdAndUserId(id, u.userId()).orElse(null);
+            if (text.isEmpty()) {
+                // 留空即删除（与旧备注一致，）
+                if (row != null) {
+                    annotationRepo.delete(row);
+                    log.info("账号 {} 删除通知 #{} 的批注", u.username(), id);
+                }
+            } else {
+                LocalDateTime now = LocalDateTime.now();
+                if (row == null) {
+                    row = new NoticeAnnotation();
+                    row.setNoticeId(id);
+                    row.setUserId(u.userId());
+                    // created_at 只在首写时落一次，再写只动 updated_at
+                    row.setCreatedAt(now);
+                }
+                row.setOrgName(orgNameOf(u.orgId()));
+                // ：单位 id 写入时快照，可见性过滤只认这一列
+                row.setOrgId(u.orgId());
+                row.setDisplayName(displayNameOf(u.userId()));
+                // ：级别写入时快照（中心→HQ / 技术组→TECH / 其余→DEPT）
+                row.setLevel(annotationLevelOf(u));
+                row.setContent(text);
+                row.setUpdatedAt(now);
+                annotationRepo.save(row);
+                log.info("账号 {} 写入通知 #{} 的批注（级别 {}）", u.username(), id, row.getLevel());
             }
-            LocalDateTime now = LocalDateTime.now();
-            if (exist == null) {
-                exist = new NoticeRemark();
-                exist.setNoticeId(id);
-                exist.setUserId(u.userId());
-                exist.setCreatedAt(now);
-            }
-            exist.setOrgName(orgNameOf(u.orgId()));
-            exist.setDisplayName(displayNameOf(u.userId()));
-            exist.setContent(text);
-            exist.setUpdatedAt(now);
-            remarkRepo.save(exist);
-            log.info("账号 {} 写入通知 #{} 的备注", u.username(), id);
-            // §32.4：写备注即视为「改了通知」—— 接收单位全部回到未受理，
-            // 并给除写备注者本人外的相关账号各挂一个「有改动」标记
+        }
+        // ：非空写入才触发 （与旧备注同一触发口，只有这一份实现）；
+        // 清空/删除自己那条不触发 —— 不把签收状态打回
+        if (contentChanged) {
             triggerContentChanged(n, u.userId());
         }
         return detailView(id, u, false);
     }
 
-    /** 置顶（§25.4）：幂等，重复置顶不报错。 */
+    /**
+     * 催办：**仅领导（GUEST）**，可重复催办，每次新增一条记录（不覆盖）。
+     * <p>与批示同一分界：**没有任何副作用** —— 不改签收状态、不触发 、
+     * 不写 {@code notice_changed}，只在 sys_log 留一条 {@code URGE}。
+     * <p>content 可空（≤200 字截断）；无删除、无修改接口。
+     */
+    @Transactional
+    public Map<String, Object> urge(Long id, Map<String, Object> body, AuthContext.CurrentUser u) {
+        if (!u.isVisitor()) {
+            throw new BizException(BizException.FORBIDDEN, "催办仅领导可操作");
+        }
+        Notice n = mustGetActive(id);
+        assertVisible(n, u);
+        String content = Json.str(body, "content");
+        String text = content == null ? "" : content.trim();
+        if (text.length() > 200) {
+            text = text.substring(0, 200);
+        }
+        NoticeUrge row = new NoticeUrge();
+        row.setNoticeId(id);
+        row.setUserId(u.userId());
+        row.setOrgId(u.orgId());
+        row.setLevel(annotationLevelOf(u));
+        row.setDisplayName(displayNameOf(u.userId()));
+        row.setContent(text.isEmpty() ? null : text);
+        row.setCreatedAt(LocalDateTime.now());
+        urgeRepo.save(row);
+        log.info("领导 {} 催办通知 #{}", u.username(), id);
+        logService.write(u.userId(), u.username(), "URGE", "#" + id,
+                text.isEmpty() ? "催办（未填写说明）" : text);
+        return detailView(id, u, false);
+    }
+
+    /** 置顶：幂等，重复置顶不报错。 */
     @Transactional
     public Map<String, Object> pin(Long id, AuthContext.CurrentUser u) {
         Notice n = mustGetActive(id);
@@ -863,7 +1200,7 @@ public class NoticeService {
         return data;
     }
 
-    /** 设置/覆盖提醒（§25.5）：remindAt 支持 {@code yyyy-MM-dd HH:mm} 与 {@code HH:mm}（今天）。 */
+    /** 设置/覆盖提醒：remindAt 支持 {@code yyyy-MM-dd HH:mm} 与 {@code HH:mm}（今天）。 */
     @Transactional
     public Map<String, Object> setReminder(Long id, Map<String, Object> body, AuthContext.CurrentUser u) {
         Notice n = mustGetActive(id);
@@ -901,7 +1238,7 @@ public class NoticeService {
     }
 
     /**
-     * 到点提醒（§25.5）：当前账号 {@code remind_at <= now 且 fired=0} 的提醒，
+     * 到点提醒：当前账号 {@code remind_at <= now 且 fired=0} 的提醒，
      * 返回后立刻置 fired=1 —— 同一条只弹一次。
      */
     @Transactional
@@ -994,7 +1331,7 @@ public class NoticeService {
         }
         LocalDateTime cutoff = beforeDate.atTime(23, 59, 59);
 
-        // 口径（增补 v2 §13.1，覆盖 v1 R7）：只删「已完成且过期」的通知。
+        // 口径：只删「已完成且过期」的通知。
         //   候选集 = complete=1 且（最晚节点 node_time < cutoff；无节点用 created_at）
         //   未完成的通知既不在候选集里，也不阻断本次清理 —— 只计入 skipped。
         List<Notice> all = noticeRepo.findAll();
@@ -1055,6 +1392,8 @@ public class NoticeService {
             nodeRepo.deleteByNoticeId(n.getId());
             recRepo.deleteByNoticeId(n.getId());
             remarkRepo.deleteByNoticeId(n.getId());
+            annotationRepo.deleteByNoticeId(n.getId());
+            urgeRepo.deleteByNoticeId(n.getId());
             pinRepo.deleteByNoticeId(n.getId());
             reminderRepo.deleteByNoticeId(n.getId());
             changedRepo.deleteByNoticeId(n.getId());
@@ -1092,6 +1431,9 @@ public class NoticeService {
         m.put("seq", seq);
         m.put("title", n.getTitle());
         m.put("note", n.getNote());
+        // ：录入备注的作者名（供批注区顶部「录入备注 · 作者」展示）。
+        // 只给作者不给时间：n.updatedAt 会被归类重算/其它更新刷新，当作备注时间会误导。
+        m.put("noteDisplayName", n.getNote() == null ? null : displayNameOf(n.getCreatorId()));
         m.put("category", n.getCategory());
         m.put("workType", n.getWorkType());
         m.put("workTypeSub", n.getWorkTypeSub());
@@ -1099,7 +1441,7 @@ public class NoticeService {
         m.put("nodes", nodeViews(nodes));
         m.put("activeNodeTime", DateParser.format(c.activeNodeTime()));
         m.put("nodeCount", nodes.size());
-        // 增补 v2 §18.2 + §31.1：后端是标红的唯一裁定者，阈值取 app.notice.long-threshold-days(3)。
+        // + ：后端是标红的唯一裁定者，阈值取 app.notice.long-threshold-days(3)。
         // 口径 = 「节点日期 - 今天」的天数差（已过期为负数，同样标红）；通知整体已完成一律不红。
         Long activeDiff = c.activeNodeTime() == null ? null : dateDiffDays(c.activeNodeTime());
         m.put("redFlag", !complete && activeDiff != null && activeDiff <= longThresholdDays);
@@ -1127,8 +1469,8 @@ public class NoticeService {
             m.put("done", Boolean.TRUE.equals(nd.getDone()));
             m.put("doneAt", DateParser.format(nd.getDoneAt()));
             m.put("seq", nd.getSeq());
-            // 增补 v2 §18.1/18.2 + §21 + §31.1：每节点独立判红，口径 = (节点日期 - 今天) ≤ 阈值，
-            // 已过期（差值为负）同样算红；已完成节点一律不标红（§21）。
+            // /18.2 + + ：每节点独立判红，口径 = (节点日期 - 今天) ≤ 阈值，
+            // 已过期（差值为负）同样算红；已完成节点一律不标红。
             Long days = nd.getNodeTime() == null ? null : dateDiffDays(nd.getNodeTime());
             boolean nodeDone = Boolean.TRUE.equals(nd.getDone());
             m.put("nodeRedFlag", !nodeDone && days != null && days <= longThresholdDays);
@@ -1200,7 +1542,7 @@ public class NoticeService {
     }
 
     /**
-     * 标红口径（增补 v2 §31.1）：「节点日期 - 今天」的自然日差，已过期为负数。
+     * 标红口径：「节点日期 - 今天」的自然日差，已过期为负数。
      * <p>与 {@link #ceilDays} 不同：那条按毫秒向上取整，用于归类（SHORT/LONG）与 overdue，
      * 依赖当天时刻；标红只比日期，节点写 23:59 也不会被多算一天。
      */
@@ -1245,7 +1587,7 @@ public class NoticeService {
         }
     }
 
-    // ==================== 跨页全选：当前筛选下全部 id（增补 v2 §19.3） ====================
+    // ==================== 跨页全选：当前筛选下全部 id ====================
 
     /**
      * 与 {@link #list} 使用完全相同的筛选口径（Tab / 关键字 / workTypes / 可见范围 / 排序），
@@ -1257,7 +1599,7 @@ public class NoticeService {
         String sort = "nodeTime".equalsIgnoreCase(q.sort()) ? "nodeTime" : "createdAt";
         String order = "asc".equalsIgnoreCase(q.order()) ? "asc" : "desc";
         Long unitOrgId = scope.readOrgId(u);
-        if (!scope.isHqLevel(u) && unitOrgId == null) {
+        if (!scope.isCampLevel(u) && unitOrgId == null) {
             throw new BizException(BizException.FORBIDDEN, "当前账号未绑定单位，无法查看通知");
         }
         List<String> workTypes = q.workTypes() == null ? List.of() : q.workTypes().stream()
@@ -1265,21 +1607,24 @@ public class NoticeService {
 
         // 1) 基础条件（与列表同一份 buildWhere）
         Map<String, Object> baseParams = new HashMap<>();
-        String baseWhere = buildWhere(tab, q.keyword(), unitOrgId, null, baseParams, u.userId());
+        Long unacceptedFilter = unacceptedOrgId(q, u, unitOrgId);
+        String baseWhere = buildWhere(tab, q.keyword(), unitOrgId, null, baseParams, u.userId(),
+                unacceptedFilter);
 
         // 2) 读取时重算归类（R3），保证 workTypes 过滤与列表一致
         refreshWorkTypes(queryIds(baseWhere, baseParams));
 
         // 3) 带类型筛选的全量 id（排序与列表一致，不翻页）
         Map<String, Object> params = new HashMap<>(baseParams);
-        String where = buildWhere(tab, q.keyword(), unitOrgId, workTypes, params, u.userId());
+        String where = buildWhere(tab, q.keyword(), unitOrgId, workTypes, params, u.userId(),
+                unacceptedFilter);
         return queryAllIds(where, params, buildOrder(sort, order, unitOrgId != null),
                 unitOrgId, u.userId());
     }
 
-    // ==================== 批量操作（增补 v2 §19.3） ====================
+    // ==================== 批量操作 ====================
 
-    /** 单次批量上限（增补 v2 §19.3） */
+    /** 单次批量上限 */
     public static final int BATCH_MAX = 200;
 
     /** 单条批处理动作：抛异常即该条进 failed，绝不影响其余条目。 */
@@ -1303,7 +1648,7 @@ public class NoticeService {
         return runBatch("BATCH_REMIND", "批量提醒", ids, u, id -> doBatchRemind(id, targets));
     }
 
-    /** 批量删除（HQ/ADMIN）：软删除，进回收站（§18.3）。 */
+    /** 批量删除（HQ/ADMIN）：软删除，进回收站。 */
     public Map<String, Object> batchDelete(List<Long> ids, AuthContext.CurrentUser u) {
         return runBatch("BATCH_DELETE", "批量删除（放入回收站）", ids, u, id -> doBatchDelete(id, u));
     }
@@ -1353,7 +1698,7 @@ public class NoticeService {
         return data;
     }
 
-    /** 批量参数校验：空数组 / 上限 200 / 去重（增补 v2 §19.3 约束）。 */
+    /** 批量参数校验：空数组 / 上限 200 / 去重。 */
     private List<Long> checkBatchIds(List<Long> rawIds) {
         if (rawIds == null || rawIds.isEmpty()) {
             throw new BizException(BizException.BAD_REQUEST, "请先选择通知");
@@ -1393,7 +1738,7 @@ public class NoticeService {
         return m;
     }
 
-    /** 批量的取数口径：不存在与已软删统一按「通知不存在或已删除」处理（§18.3）。 */
+    /** 批量的取数口径：不存在与已软删统一按「通知不存在或已删除」处理。 */
     private Notice mustGetActiveForBatch(Long id) {
         Notice n = noticeRepo.findById(id).orElse(null);
         if (n == null || n.isRecycled()) {
@@ -1542,21 +1887,28 @@ public class NoticeService {
         };
     }
 
-    /** R5 Tab 口径 + R6 类型筛选 + 关键字 + 数据可见性 + 可见范围（§25.7）。 */
+    /** R5 Tab 口径 + R6 类型筛选 + 关键字 + 数据可见性 + 可见范围。 */
     private String buildWhere(String tab, String keyword, Long unitOrgId, List<String> workTypes,
-                              Map<String, Object> params, Long viewerId) {
+                              Map<String, Object> params, Long viewerId, Long unacceptedOrgId) {
         StringBuilder sb = new StringBuilder(" where 1=1 ");
-        // 增补 v2 §18.3：所有列表/统计口径都排除回收站里的通知（存量行 deleted 可能为 NULL）
+        // 所有列表/统计口径都排除回收站里的通知（存量行 deleted 可能为 NULL）
         sb.append(" and coalesce(n.deleted, 0) = 0 ");
-        // 增补 v2 §25.7：PRIVATE 只有创建者可见；存量 scope 为 NULL 一律按 SHARED
+        // PRIVATE 只有创建者可见；存量 scope 为 NULL 一律按 SHARED
         sb.append(" and (n.scope is null or n.scope <> 'PRIVATE' or n.creator_id = :viewerId) ");
         params.put("viewerId", viewerId == null ? -1L : viewerId);
         if (unitOrgId != null) {
             sb.append(" and exists (select 1 from notice_recipient r where r.notice_id = n.id and r.org_id = :orgId) ");
             params.put("orgId", unitOrgId);
         }
+        // 部门级「只看未受理」—— 本单位接收状态为 UNVIEWED/VIEWED（还没点「受理」）；
+        // 与 tab / workTypes / keyword 叠加，且与 /ids 共用同一份条件（勾选后「全选」不会选到不该选的行）
+        if (unacceptedOrgId != null) {
+            sb.append(" and exists (select 1 from notice_recipient r where r.notice_id = n.id ")
+                    .append("and r.org_id = :unacceptedOrgId and r.status in ('UNVIEWED','VIEWED')) ");
+            params.put("unacceptedOrgId", unacceptedOrgId);
+        }
         switch (tab) {
-            // 增补 v2 §24.1：today/earlier 改用 notice_date（覆盖 §3 R5 的 created_at 口径）
+            // today/earlier 改用 notice_date（覆盖 R5 的 created_at 口径）
             case "today" -> sb.append(" and n.complete = 0 and n.notice_date = curdate() ");
             case "earlier" -> sb.append(" and n.complete = 0 and n.notice_date < curdate() ");
             case "done" -> sb.append(" and n.complete = 1 ");
@@ -1578,7 +1930,7 @@ public class NoticeService {
         boolean asc = "asc".equalsIgnoreCase(order);
         String expr = "coalesce(t.first_undone, t.last_node)";
         StringBuilder sb = new StringBuilder(" order by ");
-        // 增补 v2 §25.4：当前账号置顶的排最前，其次才按原排序
+        // 当前账号置顶的排最前，其次才按原排序
         sb.append("t.pinflag desc, ");
         if (unit) {
             // 被提醒的行置顶（黄条只出现一次）
@@ -1599,7 +1951,7 @@ public class NoticeService {
         return "select n.id as id, n.created_at as ca, "
                 + "(select min(x.node_time) from notice_node x where x.notice_id = n.id and x.done = 0) as first_undone, "
                 + "(select max(x.node_time) from notice_node x where x.notice_id = n.id) as last_node, "
-                // 增补 v2 §25.4：当前账号置顶的排最前（按账号独立）
+                // 当前账号置顶的排最前（按账号独立）
                 + "(select count(*) from notice_pin p where p.notice_id = n.id and p.user_id = "
                 + (viewerId == null ? -1L : viewerId) + ") as pinflag "
                 + (unitOrgId != null
@@ -1644,7 +1996,7 @@ public class NoticeService {
         return ids;
     }
 
-    /** 跨页全选（增补 v2 §19.3）：同一套 where/order，不翻页。 */
+    /** 跨页全选：同一套 where/order，不翻页。 */
     private List<Long> queryAllIds(String where, Map<String, Object> params, String orderBy,
                                    Long unitOrgId, Long viewerId) {
         String sql = "select t.id from (" + innerSelect(unitOrgId, viewerId) + where + ") t " + orderBy;
@@ -1659,7 +2011,7 @@ public class NoticeService {
         return ids;
     }
 
-    /** R1：部门加载列表时，本单位未查看的记录自动置已查看。 */
+    /** R1：分队加载列表时，本单位未查看的记录自动置已查看。 */
     private void markViewed(Long orgId, String baseWhere, Map<String, Object> baseParams) {
         // MySQL 不允许在 UPDATE 的 FROM 子查询里直接引用被更新的表（错误 1093），
         // 把 id 集合包成派生表让它先物化，规避自引用限制。
@@ -1683,7 +2035,7 @@ public class NoticeService {
                 .orElseThrow(() -> new BizException(BizException.NOT_FOUND, "通知不存在：" + id));
     }
 
-    /** 正常业务只允许操作未删除的通知；回收站里的通知一律按 404 处理（增补 v2 §18.3）。 */
+    /** 正常业务只允许操作未删除的通知；回收站里的通知一律按 404 处理。 */
     private Notice mustGetActive(Long id) {
         Notice n = mustGet(id);
         if (n.isRecycled()) {
@@ -1704,11 +2056,11 @@ public class NoticeService {
     }
 
     private void assertVisible(Notice n, AuthContext.CurrentUser u) {
-        // 增补 v2 §25.7：PRIVATE 通知只有创建者可见，其余账号一律按 404 处理（不泄露存在性）
+        // PRIVATE 通知只有创建者可见，其余账号一律按 404 处理（不泄露存在性）
         if (n.isPrivateScope() && !Objects.equals(n.getCreatorId(), u.userId())) {
             throw new BizException(BizException.NOT_FOUND, "通知不存在：" + n.getId());
         }
-        // 增补 v2 §33.1：部门级访客与部门同口径，只有接收单位含本单位才可看
+        // 部门级访客与分队同口径，只有接收单位含本单位才可看
         Long readOrgId = scope.readOrgId(u);
         if (readOrgId == null) {
             return;
@@ -1748,14 +2100,14 @@ public class NoticeService {
         return map;
     }
 
-    /** 备注按通知分组（§27.4）：整页一次查询，顺序为 updated_at 升序。 */
-    private Map<Long, List<NoticeRemark>> groupRemarks(List<Long> noticeIds) {
-        Map<Long, List<NoticeRemark>> map = new HashMap<>();
+    /** 催办按通知分组（列表用）：整页一次查询，顺序为 created_at 倒序。 */
+    private Map<Long, List<NoticeUrge>> groupUrges(List<Long> noticeIds) {
+        Map<Long, List<NoticeUrge>> map = new HashMap<>();
         if (noticeIds == null || noticeIds.isEmpty()) {
             return map;
         }
-        for (NoticeRemark r : remarkRepo.findByNoticeIdInOrderByUpdatedAtAscIdAsc(noticeIds)) {
-            map.computeIfAbsent(r.getNoticeId(), k -> new ArrayList<>()).add(r);
+        for (NoticeUrge g : urgeRepo.findByNoticeIdInOrderByCreatedAtDescIdDesc(noticeIds)) {
+            map.computeIfAbsent(g.getNoticeId(), k -> new ArrayList<>()).add(g);
         }
         return map;
     }
@@ -1801,7 +2153,7 @@ public class NoticeService {
     }
 
     /**
-     * 通知日期（§24.1）：body 带 noticeDate 就用它（允许补录过去日期），
+     * 通知日期：body 带 noticeDate 就用它（允许补录过去日期），
      * 不带且当前为空则落今天。created_at 不受影响，仍是真实提交时间。
      */
     private void applyNoticeDate(Notice n, Map<String, Object> body) {

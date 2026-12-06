@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * 账号：role = ADMIN / HQ（中心）/ DEPT（部门）。
+ * 账号：role = ADMIN / HQ（中心）/ DEPT（分队）。
  */
 @Entity
 @Table(name = "sys_user")

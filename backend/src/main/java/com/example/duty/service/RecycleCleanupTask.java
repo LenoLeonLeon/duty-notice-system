@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 回收站自动清理（增补 v2 §18.3）：每天 03:00 物理删除超过保留期（app.notice.recycle-retain-days，
+ * 回收站自动清理：每天 03:00 物理删除超过保留期（app.notice.recycle-retain-days，
  * 默认 3 天）的软删除通知。清理逻辑与 POST /api/notices/recycle/cleanup 共用一份实现。
  */
 @Component

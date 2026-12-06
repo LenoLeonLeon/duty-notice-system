@@ -1,9 +1,9 @@
 /**
- * 增补 v2 §48：经常性工作的「周期规则」。
+ * 经常性工作的「周期规则」。
  *
  * 非 DAILY 周期不再让用户选具体日期，改为「周期 → 规则 → 时间」三步：
  * WEEKLY 周几 / MONTHLY 月初·月中·月底 / QUARTERLY 季度初·季度末 /
- * HALFYEARLY 期初·期末 / YEARLY 年初·年末。具体日期由后端按今天解析（§48.3），
+ * HALFYEARLY 期初·期末 / YEARLY 年初·年末。具体日期由后端按今天解析，
  * 这里只放**纯函数**：规则选项、规则文案、本地兜底解析、提交 payload 组装、列表文案。
  * 放在独立模块里，组件与自检脚本共用同一份口径，避免两处各写一遍走偏。
  */
@@ -38,7 +38,7 @@ export const RULE_OPTIONS = {
   ]
 }
 
-/** 规则 → 列表「约定时间」列的文案（契约 §48.5 例：每周三 / 每月月底 / 每年年初）；
+/** 规则 → 列表「约定时间」列的文案（契约 例：每周三 / 每月月底 / 每年年初）；
  *  文案与后端 RoutineTaskService.RULE_TEXT 逐字一致，后端没给 dueRuleText 时才用这里 */
 export const RULE_TEXT = {
   W1: '每周一',
@@ -151,7 +151,7 @@ function matchRule(rule, d) {
 }
 
 /**
- * 契约 §48.3 的**前端兜底版**：按规则相对「今天」解析下一次日期。
+ * 契约 的**前端兜底版**：按规则相对「今天」解析下一次日期。
  * 后端返回 dueDateResolved 时以后端为准，这里只在后端未就绪/字段缺失时兜底，
  * 保证「下次：yyyy-MM-dd」这一行不会因为接口版本差异直接消失。
  */
@@ -208,7 +208,7 @@ export function resolvedDateOf(row) {
 }
 
 /**
- * 提交 payload（契约 §48.2 / §48.4）：
+ * 提交 payload（契约 / ）：
  *   DAILY  → period + dueDate + dueTime（保留日历，后端 due_date 仍必填）
  *   其它   → dueRule + dueTime（时分），不再传 dueDate —— 具体日期由后端按规则解析
  */

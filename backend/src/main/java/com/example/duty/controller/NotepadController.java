@@ -58,7 +58,7 @@ public class NotepadController {
     }
 
     /**
-     * 导出记事本（增补 v2 §32.2）：{@code GET /api/notepad/export} → UTF-8 .txt。
+     * 导出记事本：{@code GET /api/notepad/export} → UTF-8 .txt。
      * <p>文件名 {@code 记事本-yyyyMMdd.txt}；中文只走 {@code filename*=UTF-8''}，
      * {@code filename=} 保持纯 ASCII（否则 Tomcat 会整条丢掉 Content-Disposition）。
      * <p>内容为空时按业务错误返回 {@code {code:400,message:"记事本为空"}}（HTTP 200）。

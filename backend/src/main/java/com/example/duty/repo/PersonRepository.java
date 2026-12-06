@@ -10,7 +10,7 @@ import java.util.Optional;
 
 public interface PersonRepository extends JpaRepository<Person, Long> {
 
-    /** 未删除的整表（按组织 + 行序）；调用方按 scope 再筛，量级为部门名册（百级） */
+    /** 未删除的整表（按组织 + 行序）；调用方按 scope 再筛，量级为分队名册（百级） */
     List<Person> findByDeletedOrderBySortNoAscIdAsc(Boolean deleted);
 
     Optional<Person> findByIdAndDeleted(Long id, Boolean deleted);

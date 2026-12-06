@@ -62,13 +62,13 @@
             <el-select v-model="editForm.role" style="width: 220px" @change="onRoleChange">
               <el-option label="ADMIN（管理员）" value="ADMIN" />
               <el-option label="HQ（中心）" value="HQ" />
-              <el-option label="DEPT（部门）" value="DEPT" />
-              <!-- 增补 v2 第 31.4 节：只读访客账号；第 33.1 节起必须选归属单位 -->
-              <el-option label="GUEST（访客，只读）" value="GUEST" />
+              <el-option label="DEPT（分队）" value="DEPT" />
+              <!-- 只读访客账号；第 33.1 节起必须选归属单位 -->
+              <el-option label="GUEST（领导，只读）" value="GUEST" />
             </el-select>
           </el-form-item>
-          <!-- 增补 v2 第 33.1 / 33.3 节：访客必须指定归属单位（中心 / 一部 / 二部 / 技术组），
-               归属决定可见范围：中心级＝全中心、部门级＝本连、技术组＝本技术组（含参会任务统计表）。 -->
+          <!-- 第 33.1 / 33.3 节：访客必须指定归属单位（中心 / 一部 / 二部 / 技术组），
+               归属决定可见范围：中心级＝全中心、部门级＝本部门、技术组＝本技术组（含参会任务统计表）。 -->
           <el-form-item v-if="isVisitorRole" label="归属单位" required>
             <el-select
               v-model="editForm.orgId"
@@ -78,7 +78,7 @@
             >
               <el-option v-for="o in orgOptions" :key="o.id" :label="`${o.name}（id=${o.id}）`" :value="o.id" />
             </el-select>
-            <div class="form-hint">访客的归属单位决定其可见范围：中心＝全部、连＝本连、技术组＝本技术组。</div>
+            <div class="form-hint">领导的归属单位决定其可见范围：中心＝全部、部门＝本部门、技术组＝本技术组。</div>
           </el-form-item>
           <el-form-item v-else label="单位">
             <el-select v-model="editForm.orgId" clearable placeholder="ADMIN 可不选" style="width: 260px">
@@ -133,7 +133,7 @@ const editVisible = ref(false)
 const editingId = ref(null)
 const editForm = reactive({ username: '', password: '', displayName: '', role: 'DEPT', orgId: null, enabled: true })
 
-/** 增补 v2 第 33.1 节：访客必须选归属单位，表单切换角色时同步切换「归属单位 / 单位」两套字段 */
+/** 访客必须选归属单位，表单切换角色时同步切换「归属单位 / 单位」两套字段 */
 const isVisitorRole = computed(() => editForm.role === 'GUEST')
 
 const pwdVisible = ref(false)
@@ -141,7 +141,7 @@ const pwdUser = ref(null)
 const pwdForm = reactive({ password: '', confirm: '' })
 
 function roleText(role) {
-  return { ADMIN: '管理员', HQ: '中心', DEPT: '部门', GUEST: '访客' }[role] || role
+  return { ADMIN: '管理员', HQ: '中心', DEPT: '分队', GUEST: '领导' }[role] || role
 }function roleType(role) {
   return { ADMIN: 'danger', HQ: 'warning', DEPT: 'primary', GUEST: 'info' }[role] || 'info'
 }
@@ -188,7 +188,7 @@ function openCreate() {
 }
 
 /**
- * 增补 v2 第 33.1 节：切到访客时清空单位，强制重新选「归属单位」——
+ * 切到访客时清空单位，强制重新选「归属单位」——
  * 免得把之前给别的角色选的值原样带过去，让归属看起来选过了。
  */
 function onRoleChange(role) {
@@ -210,9 +210,9 @@ async function saveEdit() {
     ElMessage.warning('请填写初始密码')
     return
   }
-  // 增补 v2 第 33.1 节：访客必须选归属单位（前端拦截；后端同样返回 code=400）
+  // 访客必须选归属单位（前端拦截；后端同样返回 code=400）
   if (isVisitorRole.value && (editForm.orgId === null || editForm.orgId === undefined || editForm.orgId === '')) {
-    ElMessage.warning('访客账号必须选择归属单位（中心 / 一部 / 二部 / 技术组）')
+    ElMessage.warning('领导账号必须选择归属单位（中心 / 一部 / 二部 / 技术组）')
     return
   }
   const payload = {

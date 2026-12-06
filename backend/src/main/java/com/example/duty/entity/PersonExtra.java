@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /**
- * 人员自定义列的取值——增补 v2 §37.2（{@code person_extra(person_id, col_key, col_value)}）。
+ * 人员自定义列的取值——（{@code person_extra(person_id, col_key, col_value)}）。
  *
  * <p>一人一列一行；(person_id, col_key) 唯一，写入按此 upsert。
  */

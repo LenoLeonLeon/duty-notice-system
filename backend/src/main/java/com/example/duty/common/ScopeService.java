@@ -5,7 +5,7 @@ import com.example.duty.repo.OrgRepository;
 import org.springframework.stereotype.Component;
 
 /**
- * 可见范围推导（增补 v2 §33.1）。
+ * 可见范围推导。
  *
  * <p>访客（{@code role=GUEST}）不新增角色枚举，可见范围**完全由 org_id 推导**：
  * <ul>
@@ -27,11 +27,11 @@ public class ScopeService {
     }
 
     /** 中心级：管理员/中心天然是，访客看其归属是否中心。 */
-    public boolean isHqLevel(AuthContext.CurrentUser u) {
-        if (u.isHq()) {
+    public boolean isCampLevel(AuthContext.CurrentUser u) {
+        if (u.isCamp()) {
             return true;
         }
-        return u.isVisitor() && isHqOrg(u.orgId());
+        return u.isVisitor() && isCampOrg(u.orgId());
     }
 
     /**
@@ -39,7 +39,7 @@ public class ScopeService {
      * 非 null = 只可见「接收单位含该组织」的数据。DEPT 与部门级访客都落到这里。
      */
     public Long readOrgId(AuthContext.CurrentUser u) {
-        return isHqLevel(u) ? null : u.orgId();
+        return isCampLevel(u) ? null : u.orgId();
     }
 
     /** 归属组织名含「技术组」。 */
@@ -53,7 +53,7 @@ public class ScopeService {
     }
 
     /** 中心级组织判定：根组织或 level=2。 */
-    private boolean isHqOrg(Long orgId) {
+    private boolean isCampOrg(Long orgId) {
         if (orgId == null) {
             return false;
         }

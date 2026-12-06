@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * 公共勤务统计（增补 v2 §25.3）：共享表 —— 所有账号都能看到全部行，但改/删仅限本人那一行。
+ * 公差勤务统计：共享表 —— 所有账号都能看到全部行，但改/删仅限本人那一行。
  */
 @Entity
 @Table(name = "duty_stat")
@@ -32,7 +32,7 @@ public class DutyStat {
     @Column(name = "unit", length = 50)
     private String unit;
 
-    /** 纪律监督员 / 文体教员 / 大型勤务 / 小型勤务（选择项） */
+    /** 风气监督员 / 军体教员 / 大公差 / 小公差（选择项） */
     @Column(name = "duty_type", length = 20)
     private String dutyType;
 
@@ -46,7 +46,7 @@ public class DutyStat {
     @Column(name = "note", length = 500)
     private String note;
 
-    /** 录入单位 = 创建者所属组织名快照（增补 v2 §27.3，冗余防组织改名），不可编辑 */
+    /** 录入单位 = 创建者所属组织名快照，不可编辑 */
     @Column(name = "entry_unit", length = 40)
     private String entryUnit;
 

@@ -40,7 +40,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 参会任务统计表（增补 v2 §26，技术组专属）。
+ * 参会任务统计表。
  *
  * <p><b>权限</b>：仅 {@code role=DEPT} 且组织名含「技术组」可用；admin / HQ / 一部 / 二部 一律 403。
  * 数据按 <b>组织</b> 隔离（{@code org_id}=技术组），同单位多账号共享同一张表。
@@ -76,14 +76,14 @@ public class AttendService {
                            LocalDate from, LocalDate to) {
     }
 
-    /** §31：清单里的日期文字，单日直接写日期，跨天写成「起~止」。 */
+    /** ：清单里的日期文字，单日直接写日期，跨天写成「起~止」。 */
     private String dateRangeText(AttendRecord r) {
         LocalDate s = r.getStartDate();
         LocalDate e = r.getEndDate() == null ? s : r.getEndDate();
         return s.equals(e) ? s.toString() : s + "~" + e;
     }
 
-    /** §31：清单里的工作内容，带类型前缀与具体时间（如「【会议】应急会（09:00-11:30）」）。 */
+    /** ：清单里的工作内容，带类型前缀与具体时间（如「【会议】战备会（09:00-11:30）」）。 */
     private String listText(AttendRecord r) {
         String prefix = AttendRecord.TYPE_TASK.equals(r.getType()) ? "【任务】" : "【会议】";
         String time = (r.getTimeText() == null || r.getTimeText().isBlank())
@@ -98,7 +98,7 @@ public class AttendService {
     // ==================== 权限 ====================
 
     /**
-     * 技术组专属：必须 DEPT（增补 v2 §33.1 起也放行**技术组访客**）且组织名含「技术组」。
+     * 技术组专属：必须 DEPT且组织名含「技术组」。
      * 不能用 {@code requireUnit()} 就完事——一部/二部也是 DEPT，必须再校验组织名。
      * 访客只能读：写接口由 {@code AuthInterceptor} 的访客只读闸门统一 403。
      */
@@ -239,7 +239,7 @@ public class AttendService {
         if (content != null) {
             r.setContent(requireContent(content));
         }
-        // §27.2.6：传了就改（传空串即清空），不传保持原值
+        // ：传了就改（传空串即清空），不传保持原值
         if (body.containsKey("timeText") || body.containsKey("time_text")) {
             r.setTimeText(clipTimeText(Json.str(body, "timeText", "time_text")));
         }
@@ -273,7 +273,7 @@ public class AttendService {
             Sheet sheet = wb.createSheet("参会任务统计表");
             Styles st = new Styles(wb);
 
-            // §31：导出改成人员清单（姓名 / 日期 / 工作内容），不再输出日期矩阵，
+            // ：导出改成人员清单（姓名 / 日期 / 工作内容），不再输出日期矩阵，
             // 因为用户只需要「所有人的姓名 + 所做工作 + 日期」，日历式表格对他的用途太重。
             Row head = sheet.createRow(0);
             String[] heads = {"姓名", "日期", "工作内容"};
@@ -447,7 +447,7 @@ public class AttendService {
 
         LocalDate lo = null;
         LocalDate hi = null;
-        // §30.2：给了完整 from/to 就按该区间铺满每一天（即使范围内没记录也要出格子）；
+        // ：给了完整 from/to 就按该区间铺满每一天（即使范围内没记录也要出格子）；
         // 否则才退回「由记录决定跨度」，并允许单边裁剪。
         if (f.from() != null && f.to() != null) {
             lo = f.from();
@@ -475,7 +475,7 @@ public class AttendService {
             hi = null;
         }
 
-        // §30.2：跨度上限 92 天，避免一次渲染几百列
+        // ：跨度上限 92 天，避免一次渲染几百列
         if (lo != null && hi != null && lo.plusDays(92).isBefore(hi)) {
             hi = lo.plusDays(92);
         }
@@ -570,7 +570,7 @@ public class AttendService {
         return up;
     }
 
-    /** 具体时间文本（§27.2.6）：可空；超长按列宽截断。 */
+    /** 具体时间文本：可空；超长按列宽截断。 */
     private static String clipTimeText(String raw) {
         String t = trim(raw);
         if (t == null) {
@@ -633,7 +633,7 @@ public class AttendService {
         return s == null ? "" : s;
     }
 
-    /** 单元格文本（§27.2.6）：内容 + 换行 + 时间小字行；无时间时只有内容。 */
+    /** 单元格文本：内容 + 换行 + 时间小字行；无时间时只有内容。 */
     private static String cellText(AttendRecord r) {
         String content = nullToEmpty(r.getContent());
         String t = trim(r.getTimeText());

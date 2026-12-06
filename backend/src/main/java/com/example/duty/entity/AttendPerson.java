@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * 参会任务统计表的人员名单（增补 v2 §26.2）。
+ * 参会任务统计表的人员名单。
  *
  * <p>数据按 <b>组织</b> 隔离：{@code org_id} 固定为「技术组」，同单位的多个账号共享同一份名单。
  * 删除走软删（{@code deleted=1}），已有历史记录靠 {@code attend_record.person_name} 冗余保留。

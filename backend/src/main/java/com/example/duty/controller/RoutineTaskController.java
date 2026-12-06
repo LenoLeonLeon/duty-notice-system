@@ -16,10 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * 经常性工作（增补 v2 §32.3）。
+ * 经常性工作。
  *
  * <p>建改删仅中心/管理员（{@link AuthContext#requireCamp()} 把 ADMIN 也算中心）；
- * 部门/技术组只读本单位并能点「已完成」；访客只读 —— 一切写接口对 DEPT/GUEST 都是 403。
+ * 分队/技术组只读本单位并能点「已完成」；访客只读 —— 一切写接口对 DEPT/GUEST 都是 403。
  */
 @RestController
 @RequestMapping("/api/routine-tasks")
@@ -32,8 +32,8 @@ public class RoutineTaskController {
     }
 
     /**
-     * tab=all|due|done；不传=all。enabled=1|0|all；不传=1（增补 v2 §49.4）。
-     * <p>增补 v2 §34.4：新增 {@code page}/{@code size}（默认 1/50，size 上限 200）；
+     * tab=all|due|done；不传=all。enabled=1|0|all；不传=1。
+     * <p>新增 {@code page}/{@code size}（默认 1/50，size 上限 200）；
      * 不传分页参数时返回第一页 50 条 + total，老前端照旧可用。
      */
     @GetMapping
@@ -69,7 +69,7 @@ public class RoutineTaskController {
     }
 
     /**
-     * 「已完成」= 完成本周期（增补 v2 §49.1）：完成后事项保留、提示消失、
+     * 「已完成」= 完成本周期：完成后事项保留、提示消失、
      * 自动指向下一周期；{@code done} 列保持 0。停用的事项返回业务码 409。
      */
     @PostMapping("/{id}/done")
@@ -78,21 +78,21 @@ public class RoutineTaskController {
         return ApiResult.ok(service.done(id, u));
     }
 
-    /** 停用（增补 v2 §49.4）：仅中心/管理员。停用后不再提示，仍可物理删除。 */
+    /** 停用：仅中心/管理员。停用后不再提示，仍可物理删除。 */
     @PostMapping("/{id}/disable")
     public Map<String, Object> disable(@PathVariable Long id) {
         AuthContext.CurrentUser u = AuthContext.requireCamp();
         return ApiResult.ok(service.setEnabled(id, false, u));
     }
 
-    /** 启用（增补 v2 §49.4）：仅中心/管理员。 */
+    /** 启用：仅中心/管理员。 */
     @PostMapping("/{id}/enable")
     public Map<String, Object> enable(@PathVariable Long id) {
         AuthContext.CurrentUser u = AuthContext.requireCamp();
         return ApiResult.ok(service.setEnabled(id, true, u));
     }
 
-    /** 最近完成记录（增补 v2 §49.3）：默认 5 条，最多 50。 */
+    /** 最近完成记录：默认 5 条，最多 50。 */
     @GetMapping("/{id}/logs")
     public Map<String, Object> logs(@PathVariable Long id,
                                     @RequestParam(required = false) Integer limit) {

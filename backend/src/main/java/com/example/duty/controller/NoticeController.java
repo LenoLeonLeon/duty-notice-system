@@ -38,9 +38,9 @@ public class NoticeController {
 
     /**
      * AI 解析：任何角色都可用（录入页用），失败回退不报错。
-     * <p>§24.2：只解析正文，标题只用来剥离，不参与时间解析；
-     * §24.2：基准日期取 {@code noticeDate}（缺省今天）；
-     * §24.3：返回体额外带 contact / phone。
+     * <p>：只解析正文，标题只用来剥离，不参与时间解析；
+     * ：基准日期取 {@code noticeDate}（缺省今天）；
+     * ：返回体额外带 contact / phone。
      */
     @PostMapping("/ai-parse")
     public Map<String, Object> aiParse(@RequestBody(required = false) Map<String, Object> body) {
@@ -73,14 +73,16 @@ public class NoticeController {
                                     @RequestParam(defaultValue = "desc") String order,
                                     @RequestParam(required = false) String keyword,
                                     @RequestParam(defaultValue = "1") int page,
-                                    @RequestParam(defaultValue = "50") int size) {
+                                    @RequestParam(defaultValue = "50") int size,
+                                    @RequestParam(required = false) String unaccepted) {
         AuthContext.CurrentUser u = AuthContext.require();
         NoticeService.ListQuery q = new NoticeService.ListQuery(
-                tab, normalizeTypes(workTypes), view, sort, order, keyword, page, size);
+                tab, normalizeTypes(workTypes), view, sort, order, keyword, page, size,
+                flag(unaccepted));
         return ApiResult.ok(noticeService.list(q, u));
     }
 
-    // ==================== 跨页全选 / 批量（增补 v2 §19.3） ====================
+    // ==================== 跨页全选 / 批量 ====================
 
     /**
      * 当前筛选下的全部通知 id（与列表同一套筛选与 buildWhere），供「选择全部 N 条」。
@@ -91,10 +93,12 @@ public class NoticeController {
                                    @RequestParam(required = false) List<String> workTypes,
                                    @RequestParam(defaultValue = "createdAt") String sort,
                                    @RequestParam(defaultValue = "desc") String order,
-                                   @RequestParam(required = false) String keyword) {
+                                   @RequestParam(required = false) String keyword,
+                                   @RequestParam(required = false) String unaccepted) {
         AuthContext.CurrentUser u = AuthContext.require();
         NoticeService.ListQuery q = new NoticeService.ListQuery(
-                tab, normalizeTypes(workTypes), "simple", sort, order, keyword, 1, 1);
+                tab, normalizeTypes(workTypes), "simple", sort, order, keyword, 1, 1,
+                flag(unaccepted));
         return ApiResult.ok(noticeService.listIds(q, u));
     }
 
@@ -151,13 +155,13 @@ public class NoticeController {
     }
 
     /**
-     * 录入通知（增补 v2 §25.7）：中心/管理员录入按接收单位可见（SHARED）；
-     * 部门/技术组录入强制 PRIVATE 且接收单位固定为自己单位，因此 DEPT 也放行到业务层。
+     * 录入通知：中心/管理员录入按接收单位可见（SHARED）；
+     * 分队/技术组录入强制 PRIVATE 且接收单位固定为自己单位，因此 DEPT 也放行到业务层。
      */
     @PostMapping
     public Map<String, Object> create(@RequestBody(required = false) Map<String, Object> body) {
         AuthContext.CurrentUser u = AuthContext.require();
-        if (!u.isHq() && !u.isUnit()) {
+        if (!u.isCamp() && !u.isUnit()) {
             throw new BizException(BizException.FORBIDDEN, "无权录入通知");
         }
         return ApiResult.ok(noticeService.create(body, u));
@@ -177,7 +181,7 @@ public class NoticeController {
         return ApiResult.ok();
     }
 
-    // ==================== 回收站（增补 v2 §18.3） ====================
+    // ==================== 回收站 ====================
 
     /** 回收站列表：按放入时间倒序。 */
     @GetMapping("/recycle")
@@ -262,14 +266,40 @@ public class NoticeController {
         return ApiResult.ok(noticeService.ackTypeChange(id, u));
     }
 
-    // ==================== 备注 / 置顶 / 提醒（增补 v2 §25.2 ~ §25.5，全部按账号） ====================
+    // ==================== 批注 / 置顶 / 提醒 ====================
 
-    /** 写自己的备注：body {content}，content 为空 = 删除自己那条。 */
+    /**
+     * 旧「写备注」路由：**起保留但内部转调批注**，落点与空内容语义
+     * 与新接口完全一致，只为防外部脚本断链（前端不再调用）。
+     */
     @PutMapping("/{id}/remark")
     public Map<String, Object> remark(@PathVariable Long id,
                                       @RequestBody(required = false) Map<String, Object> body) {
         AuthContext.CurrentUser u = AuthContext.require();
         return ApiResult.ok(noticeService.remark(id, body, u));
+    }
+
+    /**
+     * 写批注：body {@code {content}}，一条路由按角色分流 ——
+     * 中心/管理员 → 更新 {@code notice.note}（留空 = 清空）；部门/技术组/领导 → 自己的
+     * {@code notice_annotation} 行（留空 = 删除自己那条）；所有写入都触发 。返回详情。
+     */
+    @PutMapping("/{id}/annotation")
+    public Map<String, Object> annotation(@PathVariable Long id,
+                                          @RequestBody(required = false) Map<String, Object> body) {
+        AuthContext.CurrentUser u = AuthContext.require();
+        return ApiResult.ok(noticeService.annotation(id, body, u));
+    }
+
+    /**
+     * 催办，仅领导（GUEST）；body {content}（可空，超 200 字截断）。
+     * 可重复催办，每次新增一条；不改签收状态、不触发「有改动」。非领导 403。
+     */
+    @PostMapping("/{id}/urge")
+    public Map<String, Object> urge(@PathVariable Long id,
+                                    @RequestBody(required = false) Map<String, Object> body) {
+        AuthContext.CurrentUser u = AuthContext.require();
+        return ApiResult.ok(noticeService.urge(id, body, u));
     }
 
     /** 置顶（只影响当前账号的列表顺序）。 */
@@ -315,6 +345,18 @@ public class NoticeController {
             throw new BizException(BizException.BAD_REQUEST, "beforeDate 不能为空，格式 yyyy-MM-dd");
         }
         return ApiResult.ok(noticeService.purge(beforeDate, u));
+    }
+
+    /**
+     * 布尔型 query 参数统一解析 —— {@code 1} / {@code true}（不分大小写）视为开启，
+     * 缺省、{@code 0}、{@code false} 及其它一律关闭。
+     */
+    private boolean flag(String value) {
+        if (value == null) {
+            return false;
+        }
+        String v = value.trim();
+        return "1".equals(v) || "true".equalsIgnoreCase(v);
     }
 
     /** workTypes 既支持 ?workTypes=LONG,SHORT 也支持重复参数。 */

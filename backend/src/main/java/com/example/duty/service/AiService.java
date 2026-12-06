@@ -36,9 +36,9 @@ public class AiService {
 
     private static final Logger log = LoggerFactory.getLogger(AiService.class);
 
-    private static final Set<String> CATEGORIES = Set.of("安全生产", "宣传文化", "物资保障", "其他");
+    private static final Set<String> CATEGORIES = Set.of("军事", "政工", "后勤", "其他");
     private static final int RAW_LIMIT = 2000;
-    /** 节点与基准日最多相差的年数（§24.2 后端二次校验） */
+    /** 节点与基准日最多相差的年数（后端二次校验） */
     private static final int MAX_YEARS = 3;
 
     private final AiConfigRepository aiRepo;
@@ -93,7 +93,7 @@ public class AiService {
 
     /** POST /api/notices/ai-parse 的业务实现。任何异常都回退，绝不抛 500。 */
     public Map<String, Object> parseNotice(String content, String title, LocalDate baseDate) {
-        // §24.2：只解析正文，标题/文件名里的日期（例如仅出现年份 2026）不属于时间节点
+        // ：只解析正文，标题/文件名里的日期（例如仅出现年份 2026）不属于时间节点
         String text = bodyOnly(content, title);
         LocalDate base = baseDate == null ? LocalDate.now() : baseDate;
         AiConfig cfg = config();
@@ -108,7 +108,7 @@ public class AiService {
             String raw = callModel(cfg, text, base);
             Map<String, Object> parsed = extractJson(raw);
             Map<String, Object> data = normalize(parsed, text, raw, base);
-            // §31.2/§31.3：节点来源不再由 AI 说了算 —— 本地 DateParser 优先 + 虚构守卫
+            // /：节点来源不再由 AI 说了算 —— 本地 DateParser 优先 + 虚构守卫
             applyNodeSource(data, text, base);
             data.put("source", "ai");
             data.put("raw", truncate(raw, RAW_LIMIT));
@@ -125,7 +125,7 @@ public class AiService {
     }
 
     /**
-     * 剥掉标题行（§24.2）：正文里若以标题开头就剪掉那一行，避免「2026年度…」被当成时间。
+     * 剥掉标题行：正文里若以标题开头就剪掉那一行，避免「2026年度…」被当成时间。
      * 标题与正文都为空时返回空串。
      */
     private static String bodyOnly(String content, String title) {
@@ -143,7 +143,7 @@ public class AiService {
     }
 
     /**
-     * 节点来源裁定（增补 v2 §31.2 + §31.3）。
+     * 节点来源裁定。
      *
      * <ol>
      *   <li><b>虚构守卫</b>：正文不含任何时间字眼 → 无论 AI 还是本地，节点一律丢弃（nodes=[]）</li>
@@ -157,7 +157,7 @@ public class AiService {
     private void applyNodeSource(Map<String, Object> data, String text, LocalDate baseDate) {
         List<Map<String, Object>> aiNodes = nodesOf(data.get("nodes"));
         int dropped = intOf(data.get("dropped"));
-        // §31.3 第一道：正文里连时间字眼都没有 → 全部丢弃
+        // 第一道：正文里连时间字眼都没有 → 全部丢弃
         if (!hasTimeWord(text)) {
             data.put("nodes", new ArrayList<Map<String, Object>>());
             data.put("dropped", dropped + aiNodes.size());
@@ -178,9 +178,9 @@ public class AiService {
     }
 
     /**
-     * 本地规则节点（§31.2 / §31.3）：按基准日解析，最多 10 个。
+     * 本地规则节点（/ ）：按基准日解析，最多 10 个。
      * <p>{@code matchedText} 为空的候选（解析器连原文片段都对不上）一律丢弃，
-     * 这是 §31.3 要求的「必须能对应原文」约束。
+     * 这是 要求的「必须能对应原文」约束。
      */
     private List<Map<String, Object>> localNodes(String text, LocalDate baseDate) {
         List<Map<String, Object>> out = new ArrayList<>();
@@ -220,7 +220,7 @@ public class AiService {
         return raw instanceof Number n ? n.intValue() : 0;
     }
 
-    /** §31.3 时间字眼：阿拉伯数字，或中文时间词（今 明 后 本 下 上 这 周 星期 礼拜 月 号 日 …）。 */
+    /** 时间字眼：阿拉伯数字，或中文时间词（今 明 后 本 下 上 这 周 星期 礼拜 月 号 日 …）。 */
     private static final Pattern P_TIME_WORD = Pattern.compile(
             "[今明后本下上这周星期礼拜月号日上午中午下午晚上早凌晨夜季年半]");
 
@@ -310,18 +310,18 @@ public class AiService {
     }
 
     /**
-     * 系统提示词（§24.2 / §24.3）：基准日期显式告知，标题里的日期不算时间节点，
+     * 系统提示词（/ ）：基准日期显式告知，标题里的日期不算时间节点，
      * 纯年份与模糊表述不产出，联系人/电话一并抽取。
      */
     private String systemPrompt(LocalDate baseDate) {
         LocalDate base = baseDate == null ? LocalDate.now() : baseDate;
-        return "你是单位值班通知解析器。只输出一个 JSON 对象，不要输出解释文字，不要 markdown 代码块。\n"
+        return "你是部队值班通知解析器。只输出一个 JSON 对象，不要输出解释文字，不要 markdown 代码块。\n"
                 + "输出字段固定为：\n"
-                + "{\"title\":\"20字以内简要标题\",\"category\":\"安全生产|宣传文化|物资保障|其他\","
+                + "{\"title\":\"20字以内简要标题\",\"category\":\"军事|政工|后勤|其他\","
                 + "\"nodes\":[{\"date\":\"yyyy-MM-dd\",\"time\":\"HH:mm\",\"label\":\"节点说明\"}],"
                 + "\"contact\":\"联系人姓名\",\"phone\":\"联系方式\"}\n"
                 + "规则：\n"
-                + "1) category 必须从 安全生产、宣传文化、物资保障、其他 中四选一。\n"
+                + "1) category 必须从 军事、政工、后勤、其他 中四选一。\n"
                 + "2) nodes 是正文里的时间节点，按时间升序；date 用 yyyy-MM-dd；time 用 HH:mm，"
                 + "没有明确时刻就填 23:59。\n"
                 + "3) 基准日期是 " + base + "（" + weekName(base.getDayOfWeek()) + "）。"
@@ -463,7 +463,7 @@ public class AiService {
     }
 
     /**
-     * 后端二次校验（§24.2 第 6 条）：AI 返回的节点逐个检查，命中任一规则即丢弃并计入 dropped。
+     * 后端二次校验（第 6 条）：AI 返回的节点逐个检查，命中任一规则即丢弃并计入 dropped。
      *
      * @return 丢弃原因；null 表示可以保留
      */
@@ -495,7 +495,7 @@ public class AiService {
                 || text.contains("1.1") || text.contains("01-01") || text.contains("1-1");
     }
 
-    /** 把模型给的 date + time 合成时间点；相对表达按基准日推算（§24.2）。 */
+    /** 把模型给的 date + time 合成时间点；相对表达按基准日推算。 */
     private LocalDateTime combineDate(String date, String time, LocalDate baseDate) {
         if (date == null || date.isBlank()) {
             return null;
@@ -510,7 +510,7 @@ public class AiService {
         return p == null ? null : p.time();
     }
 
-    // ==================== 联系人 / 联系方式（§24.3） ====================
+    // ==================== 联系人 / 联系方式====================
 
     private static final Pattern P_CONTACT = Pattern.compile("联系人[:：]?\\s*([\\u4e00-\\u9fa5]{2,4})");
     private static final Pattern P_MOBILE = Pattern.compile("(?<![\\d-])1[3-9]\\d{9}(?![\\d-])");
@@ -518,10 +518,10 @@ public class AiService {
     private static final Pattern P_SHORT = Pattern.compile("(?<![\\d-])\\d{5,8}(?![\\d-])");
     /** 短号只在前面确实出现「电话/联系方式」时才敢采用 */
     private static final Pattern P_PHONE_HINT = Pattern.compile("电话|联系方式|手机|号码|联系电话");
-    private static final String[] NAME_SUFFIX = {"先生", "女士", "同志", "主任", "处长", "科长", "专员", "助理"};
+    private static final String[] NAME_SUFFIX = {"先生", "女士", "同志", "主任", "处长", "科长", "参谋", "助理"};
 
     /**
-     * 写回 contact / phone（§24.3）：优先用 AI 抽到的，AI 没抽到再用正则兜底。
+     * 写回 contact / phone：优先用 AI 抽到的，AI 没抽到再用正则兜底。
      * 后端只返回字段、不写备注，拼接交给前端。
      */
     private void putContact(Map<String, Object> data, String text, String aiContact, String aiPhone) {
@@ -616,7 +616,7 @@ public class AiService {
 
         List<Map<String, Object>> nodes = new ArrayList<>();
         int dropped = 0;
-        // §31.3：正文无时间字眼 → 一个节点都不产出（本地规则同样受守卫约束）
+        // ：正文无时间字眼 → 一个节点都不产出（本地规则同样受守卫约束）
         boolean guarded = hasTimeWord(content);
         List<DateParser.Parsed> parsed = DateParser.parseAll(content, base);
         for (DateParser.Parsed p : parsed) {
@@ -653,14 +653,14 @@ public class AiService {
                 return cand;
             }
         }
-        if (c.contains("安全生产") || c.contains("训练") || c.contains("演练") || c.contains("应急")) {
-            return "安全生产";
+        if (c.contains("军事") || c.contains("训练") || c.contains("演习") || c.contains("战备")) {
+            return "军事";
         }
-        if (c.contains("思想") || c.contains("党政") || c.contains("组织")) {
-            return "宣传文化";
+        if (c.contains("政治") || c.contains("党政") || c.contains("组织")) {
+            return "政工";
         }
         if (c.contains("保障") || c.contains("物资") || c.contains("油料")) {
-            return "物资保障";
+            return "后勤";
         }
         return null;
     }
@@ -668,19 +668,19 @@ public class AiService {
     /** 关键词映射分类（回退用）。 */
     private String guessCategory(String content) {
         String t = content == null ? "" : content;
-        int military = score(t, "安全生产", "训练", "演练", "应急", "演练", "实操", "器材", "器材",
-                "巡检", "值班", "巡查", "方案", "应急响应", "应急集合");
-        int political = score(t, "宣传文化", "思想", "党建", "党委", "党支部", "思想", "教育",
-                "宣传", "团队活动", "谈心", "表彰", "典型");
-        int logistics = score(t, "物资保障", "物资", "油料", "装备", "伙食", "补给", "车辆",
-                "装备", "维修", "保障", "医疗", "医疗", "中心房");
+        int military = score(t, "军事", "训练", "演习", "战备", "演练", "实弹", "枪", "弹药",
+                "哨兵", "执勤", "巡逻", "方案", "拉动", "紧急集合");
+        int political = score(t, "政工", "政治", "党建", "党委", "党支部", "思想", "教育",
+                "宣传", "组织生活", "谈心", "表彰", "典型");
+        int logistics = score(t, "后勤", "物资", "油料", "被装", "伙食", "给养", "车辆",
+                "装备", "维修", "保障", "卫勤", "医疗", "中心房");
         if (military == 0 && political == 0 && logistics == 0) {
             return "其他";
         }
         if (military >= political && military >= logistics) {
-            return "安全生产";
+            return "军事";
         }
-        return political >= logistics ? "宣传文化" : "物资保障";
+        return political >= logistics ? "政工" : "后勤";
     }
 
     private static int score(String text, String... keywords) {

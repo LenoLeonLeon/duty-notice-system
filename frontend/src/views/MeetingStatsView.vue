@@ -24,7 +24,7 @@
 <script setup>
 import AppLayout from '../components/AppLayout.vue'
 
-// 增补 v2 第 17.2 / 17.3 节：技术组账号（DEPT 且组织名含「技术组」）专属模块的路由占位页。
+// 第 17.2 / 17.3 节：技术组账号（DEPT 且组织名含「技术组」）专属模块的路由占位页。
 // 路由守卫（router/index.js）负责权限：非技术组账号访问会被弹回 /notices。
 </script>
 
