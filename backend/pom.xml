@@ -15,7 +15,7 @@
     <artifactId>duty</artifactId>
     <version>1.0.0</version>
     <name>duty</name>
-    <description>值班通知系统后端</description>
+    <description>Duty Notice System — backend</description>
 
     <properties>
         <java.version>21</java.version>
@@ -23,7 +23,7 @@
     </properties>
 
     <dependencies>
-        <!-- Boot 4 起 Web MVC 启动器更名为 spring-boot-starter-webmvc -->
+        <!-- Since Boot 4 the Web MVC starter is named spring-boot-starter-webmvc -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -40,20 +40,20 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- 只取 BCryptPasswordEncoder，不引 starter-security -->
+        <!-- Only BCryptPasswordEncoder is needed, so starter-security is not pulled in -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
 
-        <!-- 值班日记 Word 导出：Apache POI 生成真 .docx -->
+        <!-- Duty diary Word export: Apache POI produces a real .docx -->
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
             <version>5.2.5</version>
         </dependency>
 
-        <!-- 老式 .xls（OLE2）读取：HSSF 的完整实现，版本与 poi-ooxml 对齐 -->
+        <!-- Legacy .xls (OLE2) reading: full HSSF implementation, version aligned with poi-ooxml -->
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-scratchpad</artifactId>
@@ -67,7 +67,7 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <!-- 前端构建产物：目录不存在时自动跳过，不影响纯后端构建 -->
+            <!-- Frontend build output: skipped when the directory is absent, so backend-only builds still work -->
             <resource>
                 <directory>../frontend/dist</directory>
                 <targetPath>static</targetPath>

@@ -1,7 +1,5 @@
 # Duty Notice System
 
-**[中文版](README.zh-CN.md)** · English
-
 > Move an organization's "notice → acknowledgement → follow-up → statistics" loop onto one web page.
 > Spring Boot + Vue 3 · single-node deployment · no external services
 
@@ -102,6 +100,34 @@ Default accounts created on first start (change before deploying):
 | `l1user` | DEPT | Unit A |
 | `l2user` | DEPT | Unit B |
 | `juser` | DEPT | Tech Group |
+
+---
+
+## API overview
+
+All endpoints are under `/api`, authenticated with a JWT bearer token, and wrapped in
+`{ code, message, data }`. `code = 0` means success.
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/login` · `GET /auth/me` |
+| Notices | `GET/POST /notices` · `GET/PUT/DELETE /notices/{id}` · `POST /notices/{id}/accept` · `/complete` · `/unit-complete` · `/remind` · `/pin` |
+| Notice nodes | `POST /notices/{id}/nodes/{nodeId}/done` · `/undo` |
+| Notes | `PUT /notices/{id}/annotation` (one note per account, split by role) |
+| Urging | `POST /notices/{id}/urge` (`GUEST` only, repeatable) |
+| Overview | `GET /notices/dashboard` (`GUEST` only) |
+| Recycle bin | `GET /notices/recycle` · `POST /notices/{id}/restore` · `POST /recycle/cleanup` |
+| Items | `GET/POST /item-records` · `PUT/DELETE /item-records/{id}` |
+| Key items | `GET/POST /recent-items` · `PUT/DELETE /recent-items/{id}` · `POST /recent-items/{id}/archive` |
+| Weekly plan | `GET/POST /week-plans` · `PUT/DELETE /week-plans/{id}` · `POST /week-plans/{id}/apply-template` |
+| Plan templates | `GET /week-plan-templates/mine` · `POST/PUT/DELETE /week-plan-templates/items[/{id}]` |
+| Personnel | `GET/POST /persons` · `PUT/DELETE /persons/{id}` · `GET /persons/columns` · `POST /persons/import` |
+| Attendance | `GET /person-status` · `GET /person-status/rate` · `GET /person-status/yearly` |
+| Duty stats | `GET/POST /duty-stats` |
+| Meeting stats | `GET /attend/records` · `GET /attend/persons` (tech group only) |
+| Accounts | `GET/POST /users` · `PUT/DELETE /users/{id}` (admin only) |
+| Backups | `GET /backups` · `GET /backups/status` · `GET /backups/months` · `POST /backups/manual` (admin only) |
+| Export | `GET /export/tables` · `GET /export/table?name=` · `GET /export/all.zip` |
 
 ---
 

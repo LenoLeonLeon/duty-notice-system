@@ -26,7 +26,7 @@
               <el-radio-button value="full">详细</el-radio-button>
             </el-radio-group>
 
-            <!-- 部门级与技术组专用 —— 只看本单位还没点「受理」的通知 -->
+            <!-- 增补 v2 第 56 节：部门级与技术组专用 —— 只看本单位还没点「受理」的通知 -->
             <el-checkbox v-if="auth.isUnit" v-model="unacceptedOnly" @change="onFilterChange">
               只看未受理
             </el-checkbox>
@@ -36,16 +36,22 @@
               placeholder="搜索标题 / 正文 / 批注"
               clearable
               class="search"
-              @keyup.enter="onFilterChange"
+              data-testid="notice-search"
+              @keyup.enter="onSearch"
               @clear="onFilterChange"
             />
 
+            <!-- 搜索框输入后点「查找」（或直接回车）才发起查询，避免边打字边请求 -->
+            <el-button type="primary" plain :loading="loading" data-testid="notice-search-btn" @click="onSearch">
+              查找
+            </el-button>
+
             <el-button :loading="loading" @click="onFilterChange">刷新</el-button>
-            <!-- 回收站入口（仅 HQ/ADMIN） -->
+            <!-- 增补 v2 第 18.3 节：回收站入口（仅 HQ/ADMIN） -->
             <el-button v-if="auth.canManageNotices" @click="goRecycle">回收站</el-button>
-            <!-- 值班日记导出（仅中心级 HQ，契约 22.5） -->
+            <!-- 增补 v2 第 22.5 节：值班日记导出（仅中心级 HQ，契约 22.5） -->
             <el-button v-if="auth.isCamp" :loading="diaryExporting" @click="onExportDiary">导出值班日记</el-button>
-            <!-- 分队/技术组也能录入（保存为 PRIVATE，仅自己可见） -->
+            <!-- 增补 v2 第 25.7 节：分队/技术组也能录入（保存为 PRIVATE，仅自己可见） -->
             <el-button v-if="auth.canCreateNotice" type="primary" @click="goNew">+ 录入通知</el-button>
           </div>
         </div>
@@ -54,12 +60,12 @@
           <span class="total">共 {{ total }} 条</span>
           <span class="sort-hint" :title="sortHintTitle">{{ sortHintText }}</span>
           <span v-if="lastUpdated" class="muted">· 更新于 {{ lastUpdated }}</span>
-          <!-- 轮询间隔按作息动态显示（15 秒 / 60 秒 / 夜间静默） -->
+          <!-- 增补 v2 第 34.5 节：轮询间隔按作息动态显示（15 秒 / 60 秒 / 夜间静默） -->
           <span class="muted" data-testid="poll-text">· {{ pollText }}</span>
           <span v-if="silentError" class="warn">· 自动刷新失败：{{ silentError }}</span>
         </div>
 
-        <!-- 第 19.1/19.2 节：勾选数 > 0 时出现的批量操作条 -->
+        <!-- 增补 v2 第 19.1/19.2 节：勾选数 > 0 时出现的批量操作条 -->
         <div v-if="selectedCount > 0" class="batch-bar" data-testid="batch-bar">
           <span class="batch-count">已选 <b>{{ selectedCount }}</b> 条</span>
 
@@ -109,7 +115,7 @@
           <span v-if="overBatchLimit" class="batch-over">单次最多 {{ BATCH_MAX }} 条，当前已选 {{ selectedCount }} 条，请分批处理</span>
         </div>
 
-        <!-- 「经常性工作」Tab 内是列表（不是通知表格），单独组件承载 -->
+        <!-- 增补 v2 第 32.3 节：「经常性工作」Tab 内是列表（不是通知表格），单独组件承载 -->
         <RoutineTaskPanel v-if="tab === 'routine'" />
 
         <el-table
@@ -126,7 +132,7 @@
           @select="onSelect"
           @select-all="onSelectAll"
         >
-          <!-- 勾选列（48px），表头 checkbox = 当前页全选/全不选 -->
+          <!-- 增补 v2 第 19.1 节：勾选列（48px），表头 checkbox = 当前页全选/全不选 -->
           <el-table-column type="selection" width="48" :resizable="false" class-name="col-sel" label-class-name="col-sel" />
           <template #empty>
             <div class="empty-state">
@@ -153,7 +159,7 @@
             <template #default="{ row }">
               <div class="title-line">
                 <span v-if="row.pinned" class="tag-pin" title="已置顶：本账号置顶的通知排在最前">置顶</span>
-                <!-- 备注触发后除写备注者外都显示「有改动」，打开详情即清 -->
+                <!-- 增补 v2 第 32.4 节：备注触发后除写备注者外都显示「有改动」，打开详情即清 -->
                 <span v-if="showChanged(row)" class="tag-changed" data-testid="tag-changed" title="有备注改动，打开详情后该标记自动清除">有改动</span>
                 <span class="title-text">{{ row.title }}</span>
               </div>
@@ -162,9 +168,9 @@
                 <span :class="row.workType === 'LONG' ? 'tag-long' : 'tag-short'">{{ workTypeText(row.workType) }}</span>
                 <span class="tag-run">{{ row.category || '未分类' }}</span>
                 <span v-if="row.workTypeChanged" class="tag-overdue">归类已变化</span>
-                <!-- 可见催办条数 > 0 才占位，样式与现有 tag 一致 -->
+                <!-- 增补 v2 第 54.6 节：可见催办条数 > 0 才占位，样式与现有 tag 一致 -->
                 <span v-if="urgedCount(row) > 0" class="tag-run tag-urge" data-testid="tag-urge">已催办 {{ urgedCount(row) }} 次</span>
-                <!-- 领导一眼看出这条自己批示过没有 -->
+                <!-- 增补 v2 第 57.3 节：领导一眼看出这条自己批示过没有 -->
                 <span
                   v-if="auth.isVisitor"
                   :class="hasMyAnnotation(row) ? 'tag-done' : 'tag-none'"
@@ -183,12 +189,12 @@
             class-name="cell-content"
           >
             <template #default="{ row }">
-              <!-- 去掉正文的悬浮预览框（鼠标悬停弹出的“全文”浮层），只保留单元格内文本 -->
+              <!-- 增补 v2 第 59 节：去掉正文的悬浮预览框（鼠标悬停弹出的“全文”浮层），只保留单元格内文本 -->
               <div class="content-snippet"><TimeText :text="row.content || '（无正文）'" /></div>
             </template>
           </el-table-column>
 
-          <!-- 第 55.6 / 57.1 节：批注列＝该行可见的 row.annotations，按级别分组全部展开（中心级 → 部门级 → 技术组），
+          <!-- 增补 v2 第 55.6 / 57.1 节：批注列＝该行可见的 row.annotations，按级别分组全部展开（中心级 → 部门级 → 技术组），
                组内每行 `姓名：内容`；note 已由后端合成为 annotations 里的一条（isNote: true），
                这里不再有单独的前置行；无批注不占位、不做条数折叠 -->
           <el-table-column label="批注" :width="colW.note" class-name="cell-note">
@@ -224,7 +230,7 @@
                 <span v-if="sortState === 'default' && view === 'simple'" class="sort-default">默认</span>
               </span>
             </template>
-            <!-- 该通知的全部节点逐行列出（不再用「共 N 个节点」角标概括），
+            <!-- 增补 v2 第 18.1 节：该通知的全部节点逐行列出（不再用「共 N 个节点」角标概括），
                  每个节点按后端 nodes[].nodeRedFlag 独立标红 -->
             <template #default="{ row }">
               <div v-if="rowNodes(row).length" class="nodes">
@@ -267,7 +273,7 @@
             <template #default="{ row }">
               <div class="ops" data-testid="row-ops">
                 <el-button class="op-btn" type="primary" plain @click="goDetail(row)">详情</el-button>
-                <!-- 仅领导（GUEST）在「详情」之后多一个「批示」入口；其它角色不渲染 -->
+                <!-- 增补 v2 第 57.2 节：仅领导（GUEST）在「详情」之后多一个「批示」入口；其它角色不渲染 -->
                 <el-button
                   v-if="auth.isVisitor"
                   class="op-btn"
@@ -277,7 +283,7 @@
                   @click="openApprove(row)"
                   >批示</el-button
                 >
-                <!-- 催办从详情页搬到主界面，仅领导（GUEST）可见 -->
+                <!-- 增补 v2 第 63 节：催办从详情页搬到主界面，仅领导（GUEST）可见 -->
                 <el-button
                   v-if="auth.isVisitor"
                   class="op-btn"
@@ -356,7 +362,7 @@
       <NotepadPanel />
     </div>
 
-    <!-- 右下角固定悬浮「+ 录入通知」：仅 auth.canCreateNotice 时出现，悬停展开文字 -->
+    <!-- §50.3 右下角固定悬浮「+ 录入通知」：仅 auth.canCreateNotice 时出现，悬停展开文字 -->
     <button
       v-if="auth.canCreateNotice"
       type="button"
@@ -370,7 +376,7 @@
       <span class="fab-label">录入通知</span>
     </button>
 
-    <!-- 领导「批示」弹窗 —— 左：通知详情（只读，无勾选框）；右：批注区（写批示）。
+    <!-- 增补 v2 第 57.2 节：领导「批示」弹窗 —— 左：通知详情（只读，无勾选框）；右：批注区（写批示）。
          弹窗内不提供任何处理类动作（完成 / 受理 / 撤回 / 提醒 / 置顶 / 编辑 / 删除）。 -->
     <el-dialog
       v-model="approveVisible"
@@ -455,7 +461,7 @@
       </template>
     </el-dialog>
 
-    <!-- 催办弹窗（从详情页搬到主界面）。左：已有催办记录；右/下：写催办 -->
+    <!-- 增补 v2 第 63 节：催办弹窗（从详情页搬到主界面）。左：已有催办记录；右/下：写催办 -->
     <el-dialog
       v-model="urgeVisible"
       title="催办"
@@ -524,14 +530,14 @@ const TABS = [
   { label: '全部', value: 'all' },
   { label: '今日', value: 'today' },
   { label: '前期', value: 'earlier' },
-  // 顺序固定为 全部 | 今日 | 前期 | 经常性工作 | 已完成
+  // 增补 v2 第 32.3 节：顺序固定为 全部 | 今日 | 前期 | 经常性工作 | 已完成
   { label: '经常性工作', value: 'routine' },
   { label: '已完成', value: 'done' }
 ]
 
 const auth = useAuthStore()
 
-/* ————— 右下角悬浮「+ 录入通知」 ————— */
+/* ————— §50.3 右下角悬浮「+ 录入通知」 ————— */
 /** fixed 右下 32px（写进内联样式，便于核对计算样式） */
 const FAB_STYLE = { position: 'fixed', right: '32px', bottom: '32px' }
 /** 有悬浮按钮时列表底部留 72px 内边距，避免遮挡分页条与最后一行 */
@@ -552,7 +558,7 @@ const view = ref(listStore.view)
 const sort = ref(listStore.sort)
 const order = ref(listStore.order)
 const keyword = ref(listStore.keyword)
-// 部门级/技术组只看「本单位未受理」的通知（未查看 或 已查看）。
+// 增补 v2 第 56 节：部门级/技术组只看「本单位未受理」的通知（未查看 或 已查看）。
 // 非 DEPT 账号不渲染该开关；即便手工传参，后端也会忽略。
 const unacceptedOnly = ref(false)
 const page = ref(listStore.page)
@@ -568,7 +574,7 @@ const busyId = ref(null)
 const focusId = ref(null)
 const tableRef = ref(null)
 
-/* ——— 多选 / 全选 / 批量处理 ———
+/* ——— 增补 v2 第 19 节：多选 / 全选 / 批量处理 ———
  * pickedIds 是选择的唯一真源（id 数组）；表格自带的勾选态只是它的镜像，
  * 因此轮询刷新换了行对象后，勾选状态仍然保持一致（不会「已选 N 条」但框是空的）。 */
 const pickedIds = ref([])
@@ -607,7 +613,7 @@ const BATCH_LABELS = {
 }
 
 /**
- * 轮询间隔按作息动态取值（工作时间 15 秒 / 休息时间 60 秒 / 01:00–07:00 停止）。
+ * 增补 v2 第 34.5 节：轮询间隔按作息动态取值（工作时间 15 秒 / 休息时间 60 秒 / 01:00–07:00 停止）。
  * 每 60 秒一次的「调度检查」会重算间隔并重建数据定时器，所以 11:59 → 12:00 这种跨时段切换
  * 不需要刷新页面。静默期不发请求，但手动「刷新」与切回前台照拉（见 refreshNow / onVisibilityChange）。
  */
@@ -625,7 +631,7 @@ const poller = createAdaptivePoller({
 let focusHandled = false
 
 /**
- * 本页所有一次性定时器都登记在这里，卸载时统一 clear。
+ * 本页所有一次性定时器都登记在这里，卸载时统一 clear（增补 v2 第 32.1 节：不许泄漏）。
  * 两个来源：焦点高亮的 3.6 秒复位、恢复滚动位置的逐帧重试。
  */
 const pendingTimers = new Set()
@@ -654,14 +660,14 @@ function workTypeText(t) {
   return t === 'LONG' ? '长期' : t === 'SHORT' ? '短期' : (t || '—')
 }
 
-/** 列表行的可见催办条数（缺字段/非数字一律按 0＝不占位） */
+/** 增补 v2 第 54.6 节：列表行的可见催办条数（缺字段/非数字一律按 0＝不占位） */
 function urgedCount(row) {
   const n = Number(row?.urgeCount)
   return Number.isFinite(n) && n > 0 ? n : 0
 }
 
 /**
- * 当前查看者（领导）是否已在这条通知上写过批注。
+ * 增补 v2 第 57.3 节：当前查看者（领导）是否已在这条通知上写过批注。
  * 用列表行自带的 annotations 判断——它是按该查看者可见性过滤后的结果，
  * 因此"自己那条"必然在内；isNote 那条是录入人的批注，不算我写的。
  */
@@ -672,7 +678,7 @@ function hasMyAnnotation(row) {
 }
 
 /**
- * 第 55.6 / 57.1 节：列表行的批注＝该行可见的 row.annotations（中心级组取 level=HQ 的行）；
+ * 增补 v2 第 55.6 / 57.1 节：列表行的批注＝该行可见的 row.annotations（中心级组取 level=HQ 的行）；
  * note 已由后端合成为其中一条（isNote: true），因此没有单独的「录入人那条」分支。
  * 展示顺序固定 中心级 → 部门级 → 技术组；只返回有内容的组，无批注时返回 []（单元格不占位）。
  * 兜底：字段缺失 / 非数组 / 元素缺字段都不报错。
@@ -700,11 +706,11 @@ function annotationGroupsFrom(list) {
     if (!a || typeof a !== 'object') return
     const content = String(a.content == null ? '' : a.content).trim()
     if (!content) return
-    // level=HQ 的行归入中心级组（把「level=HQ 的 annotation」也算中心级批注，不静默丢弃）
+    // level=HQ 的行归入中心级组（§55.4 把「level=HQ 的 annotation」也算中心级批注，不静默丢弃）
     const g = byLevel[a.level] || byLevel.DEPT
     const who = String(a.displayName || '').trim()
     g.rows.push({
-      // key 带 isNote 后缀：合成的那条与作者自己的批注可能是同一 userId、同一级别
+      // key 带 isNote 后缀：合成的那条与作者自己的批注可能是同一 userId、同一级别（§57.1）
       key: `${g.level}-${a.userId}${a.isNote ? '-note' : ''}`,
       name: who,
       text: `${who ? `${who}：` : ''}${content}`,
@@ -720,7 +726,7 @@ function annotationGroupsOf(row) {
   return annotationGroupsFrom(row?.annotations)
 }
 
-/* ————— 领导（GUEST）列表「批示」弹窗（左只读详情 / 右批注区） ————— */
+/* ————— 增补 v2 第 57.2 节：领导（GUEST）列表「批示」弹窗（左只读详情 / 右批注区） ————— */
 const approveVisible = ref(false)
 const approveLoading = ref(false)
 const approveBusy = ref(false)
@@ -735,7 +741,7 @@ function subTypeText(t) {
   return { FAR_SINGLE: '远期单节点', MULTI: '多节点', NONE: '无节点' }[t] || '—'
 }
 
-/** 弹窗输入框回填「自己那条」：领导写的是自己的 annotation 行，note 那条（isNote）不算自己的 */
+/** 弹窗输入框回填「自己那条」：领导写的是自己的 annotation 行（§55.3），note 那条（isNote）不算自己的 */
 function myAnnotationContent(d) {
   const me = auth.user?.id
   if (me === null || me === undefined) return ''
@@ -774,7 +780,7 @@ async function saveApprove() {
   const text = approveDraft.value.trim()
   approveBusy.value = true
   try {
-    // ：写入口与详情页同一个接口；空内容＝删除自己那条
+    // §55.3：写入口与详情页同一个接口；空内容＝删除自己那条
     const d = await noticeApi.saveAnnotation(approveId.value, text)
     if (d && typeof d === 'object' && Array.isArray(d.annotations)) {
       approveDetail.value = d
@@ -796,7 +802,7 @@ function rowNodes(row) {
   return Array.isArray(row?.nodes) ? row.nodes : []
 }
 
-/* ————— 催办弹窗（主界面入口，从详情页搬过来） ————— */
+/* ————— 增补 v2 第 63 节：催办弹窗（主界面入口，从详情页搬过来） ————— */
 const urgeVisible = ref(false)
 const urgeLoading = ref(false)
 const urgeBusy = ref(false)
@@ -832,7 +838,7 @@ async function loadUrges() {
   }
 }
 
-/* 说明可空；超 200 字由 maxlength 与后端双保险 */
+/* 说明可空（§54.4）；超 200 字由 maxlength 与后端双保险 */
 async function submitUrge() {
   if (urgeBusy.value || !urgeId.value) return
   urgeBusy.value = true
@@ -902,13 +908,13 @@ const colW = computed(() => {
      * 固定列取值依据（19px 表头/正文实测）：
      *   序号 66（「序号」两字不竖排）、录入时间 114（日期/时刻两行，16px 日期 91px + 内边距）、
      *   操作 250（88px + 8px + 91px 按钮 + 单元格内边距）、
-     *   时间节点 170。
+     *   时间节点 170（增补 v2 第 18.1 节：逐行列出全部节点，需容纳「☐ + 19px 日期 106px」+ 内边距）。
      */
     const SEQ = 66          // 表头「序号」19px(38px) + 24px 内边距 + 余量，不出现省略号
     const CREATED = 114     // 录入时间拆两行（16px 日期 91px + 内边距）
-    const OPS = 330         // 领导有三枚按钮（详情/批示/催办）并排，需更宽
+    const OPS = 330         // 增补 v2 第 63 节：领导有三枚按钮（详情/批示/催办）并排，需更宽
     const NODE = 170        // 多节点逐行列出：勾选态 + 19px 日期 106px + 内边距
-    /* 最左勾选列 48px。合计仍 == 容器宽度（它进 FIXED 参与折算），
+    /* 增补 v2 第 19.1 节：最左勾选列 48px。合计仍 == 容器宽度（它进 FIXED 参与折算），
        所以 1366×768 依旧不出横向滚动条。 */
     const SEL = 48          // type="selection" 勾选列
     const FIXED = SEQ + CREATED + OPS + NODE + SEL
@@ -924,7 +930,7 @@ const colW = computed(() => {
     const contentFinal = Math.max(320, avail - FIXED - title - note - 1)
     base = { seq: SEQ, title, content: contentFinal, note, node: NODE, created: CREATED, ops: OPS }
   } else {
-    // 勾选列 48px 也从可用宽度里扣掉（66 序号 + 150 录入时间 + 330 操作 + 48 勾选）
+    // 增补 v2 第 19.1 节：勾选列 48px 也从可用宽度里扣掉（66 序号 + 150 录入时间 + 330 操作 + 48 勾选）
     const rest = Math.max(430, avail - (66 + 150 + 330 + 48) - 1)
     const title = Math.round(rest * 0.38)
     const note = Math.round(rest * 0.33)
@@ -965,7 +971,7 @@ function canUnitComplete(row) {
 
 function rowClassName({ row }) {
   const cls = []
-  // 置顶行加左侧竖条，与 highlight 的橙色竖条区分（置顶是深蓝）
+  // 增补 v2 第 25.4 节：置顶行加左侧竖条，与 highlight 的橙色竖条区分（置顶是深蓝）
   if (row.pinned) cls.push('row-pinned')
   if (row.highlight) cls.push('row-highlight')
   if (focusId.value && row.id === focusId.value) cls.push('row-focus')
@@ -981,7 +987,7 @@ function filterParams() {
     sort: sort.value,
     order: order.value,
     keyword: keyword.value.trim(),
-    // 只在勾选且是部门级/技术组时带上；其它情况为 undefined，compactQuery 会丢弃
+    // 增补 v2 第 56 节：只在勾选且是部门级/技术组时带上；其它情况为 undefined，compactQuery 会丢弃
     unaccepted: unacceptedOnly.value && auth.isUnit ? 1 : undefined
   }
 }
@@ -1239,6 +1245,15 @@ function onFilterChange() {
   load({ silent: false })
 }
 
+/**
+ * 「查找」按钮 / 搜索框回车：提交关键词查询。
+ * 与「刷新」走同一路径（改筛选本就该重查），单独留个函数名是为了让模板语义清楚，
+ * 以后若要给搜索加特殊处理（比如高亮命中词）只改这里。
+ */
+function onSearch() {
+  onFilterChange()
+}
+
 function onSizeChange() {
   clearSelection()
   page.value = 1
@@ -1259,7 +1274,7 @@ function changeTab(value) {
   tab.value = value
   page.value = 1
   scrollToTop()
-  // 同一页面不允许并存多个轮询定时器。
+  // 增补 v2 第 32.1 节：同一页面不允许并存多个轮询定时器。
   // 「经常性工作」Tab 不需要通知列表轮询 —— 切进去就停掉，切回来再起。
   if (value === 'routine') stopPolling()
   else startPolling()
@@ -1282,7 +1297,7 @@ function goNew() {
   router.push('/notices/new')
 }
 
-/* 值班日记导出（仅中心级 HQ）。
+/* 增补 v2 第 22.5 节：值班日记导出（仅中心级 HQ）。
  * 走 axios + responseType:'blob'（接口要 Authorization: Bearer，<a href> 直跳带不了 token），
  * 文件名从 Content-Disposition 解析；后端未就绪时只给中文提示，不白屏、不抛未捕获异常。 */
 const diaryExporting = ref(false)
@@ -1384,12 +1399,12 @@ async function onExportDiary() {
   }
 }
 
-/** 回收站（仅 HQ/ADMIN，路由守卫同样限制） */
+/** 增补 v2 第 18.3 节：回收站（仅 HQ/ADMIN，路由守卫同样限制） */
 function goRecycle() {
   router.push('/recycle')
 }
 function goDetail(row) {
-  // 打开详情后端会删掉本账号的 notice_changed 行；
+  // 增补 v2 第 32.4 节：打开详情后端会删掉本账号的 notice_changed 行；
   // 返回列表时若后端稍后才生效，这里本地也置 false 并记进 store，保证标签立刻消失。
   clearChangedLocally(row)
   router.push(`/notices/${row.id}`)
@@ -1430,7 +1445,7 @@ async function doComplete(row) {
     return
   }
   /*
-   * 多节点通知「整条完成」前再多一道确认，
+   * 增补 v2 第 18.4 节：多节点通知「整条完成」前再多一道确认，
    * 避免手指一滑把「完成某个节点」误触成「整条全部完成」（nodeCount ≤ 1 保持原交互，不打扰）。
    */
   const nodeCount = Number(row.nodeCount || 0)
@@ -1690,7 +1705,7 @@ onBeforeUnmount(() => {
   color: #c25e00;
 }
 
-/* ——— 批量操作条 ——— */
+/* ——— 增补 v2 第 19 节：批量操作条 ——— */
 .batch-bar {
   display: flex;
   align-items: center;
@@ -1742,7 +1757,7 @@ onBeforeUnmount(() => {
   font-weight: 700;
   line-height: 1.6;
   color: #1f2329;
-  /* 标题完整换行，不省略、不裁切 */
+  /* 增补 v2 第 20 节：标题完整换行，不省略、不裁切 */
   white-space: normal;
   word-break: break-word;
 }
@@ -1754,14 +1769,14 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
-/* 催办小标（沿用 .tag-run 的尺寸与圆角，配色与「有改动」区分开） */
+/* 增补 v2 第 54.6 节：催办小标（沿用 .tag-run 的尺寸与圆角，配色与「有改动」区分开） */
 .tag-urge {
   background: #fff4e6;
   color: #b25b00;
   border-color: #ffd8a8;
 }
 
-/* 备注完整换行显示，不再截断（简略/详细两种模式一致） */
+/* 增补 v2 第 20 节：备注完整换行显示，不再截断（简略/详细两种模式一致） */
 .note-clamp {
   font-size: 17px;
   line-height: 1.6;
@@ -1770,12 +1785,12 @@ onBeforeUnmount(() => {
   word-break: break-word;
 }
 
-/* 批注逐行排，段与段之间留一点缝；中心级（原 note）颜色略深以便区分 */
+/* 增补 v2 第 27.4 节：批注逐行排，段与段之间留一点缝；中心级（原 note）颜色略深以便区分 */
 .note-cell .note-clamp + .note-clamp {
   margin-top: 4px;
 }
 
-/* 列表批注列的级别组标题（只为有内容的组渲染） */
+/* 增补 v2 第 55.6 节：列表批注列的级别组标题（只为有内容的组渲染） */
 .an-level {
   font-size: 15px;
   font-weight: 700;
@@ -1826,7 +1841,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-/* 多节点逐行列出：每个节点「勾选态 + 时间」一行，标签另起一行 */
+/* 多节点逐行列出（增补 v2 第 18.1 节）：每个节点「勾选态 + 时间」一行，标签另起一行 */
 .nodes {
   display: flex;
   flex-direction: column;
@@ -1928,7 +1943,7 @@ onBeforeUnmount(() => {
   padding: 14px 0 10px;
 }
 
-/* ————— 右下角固定悬浮「+ 录入通知」 ————— */
+/* ————— §50.3 右下角固定悬浮「+ 录入通知」 ————— */
 .fab-create {
   display: flex;
   align-items: center;
@@ -1977,7 +1992,7 @@ onBeforeUnmount(() => {
   margin-left: 6px;
 }
 
-/* ——— 领导「批示」弹窗（左详情只读 / 右批注区） ——— */
+/* ——— 增补 v2 第 57.2 节：领导「批示」弹窗（左详情只读 / 右批注区） ——— */
 .approve-body {
   display: flex;
   gap: 20px;
@@ -2001,7 +2016,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
 }
 
-/* 批示输入框放大（行数在模板里给到 10 行，这里放大字号/行距） */
+/* 增补 v2 第 57.3 节：批示输入框放大（行数在模板里给到 10 行，这里放大字号/行距） */
 .ap-input :deep(.el-textarea__inner) {
   font-size: 17px;
   line-height: 1.9;
@@ -2009,7 +2024,7 @@ onBeforeUnmount(() => {
   padding: 14px 16px;
 }
 
-/* ————— 催办弹窗 ————— */
+/* ————— 增补 v2 第 63 节：催办弹窗 ————— */
 .urge-body {
   display: flex;
   flex-direction: column;

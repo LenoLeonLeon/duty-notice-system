@@ -1,13 +1,16 @@
 -- ============================================================
--- 值班通知系统 · 建库脚本
--- 说明：只需建【库】，8 张表由程序首次启动自动创建
---       同时会自动写入 4 个组织和 5 个账号
--- 执行：mysql -uroot -p你的密码 < 建库.sql
+-- Duty Notice System · database bootstrap
+--
+-- You only need to create the DATABASE here. Every table is created
+-- automatically on first start (JPA ddl-auto=update), and the seed
+-- data (4 organization units + 5 accounts) is inserted at the same time.
+--
+-- Usage: mysql -uroot -p < sql/schema.sql
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS duty_db
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_0900_ai_ci;
 
--- 确认结果（应看到一行 duty_db）
+-- Verify: should list one row, duty_db
 SHOW DATABASES LIKE 'duty_db';

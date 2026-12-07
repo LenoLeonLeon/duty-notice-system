@@ -42,15 +42,19 @@ Notice
  ├─ NoticeNode (deadline nodes, 1:N)   each node highlighted independently
  ├─ NoticeRecipient (recipient units, 1:N)
  │    └─ state: UNVIEWED / VIEWED / ACCEPTED / DONE
- ├─ NoticeRemark
+ ├─ NoticeAnnotation (one per account, level: HQ / DEPT / TECH)
+ ├─ NoticeUrge (leader urging log, repeatable, never changes state)
  └─ NoticeReminder (per-account, fired flag)
 
 Org (tree: center → departments)
 SysUser (username / role / org_id)
 Person / PersonStatus / PersonExtra (staff and availability)
 WeekPlan / WeekPlanItem (weekly plan)
-ItemRecord (free-form records, HQ only)
+WeekPlanTemplate / WeekPlanTemplateItem (weekday × AM/PM template, 1 per unit)
+ItemRecord (free-form records, center only)
+RecentItem (key-items register for inspections, per unit)
 AttendPerson / AttendRecord (attendance stats, tech group)
+BackupRecord / BackupMonth (backup history and month-level retention)
 ```
 
 ## Frontend structure
