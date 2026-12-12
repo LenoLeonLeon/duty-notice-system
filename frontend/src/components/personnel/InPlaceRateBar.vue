@@ -2,7 +2,7 @@
   <div class="rate-bar" data-testid="inplace-rate-bar">
     <div v-if="loading" class="rate-line rate-muted" data-testid="rate-loading">统计中…</div>
 
-    <!-- 接口未就绪 / 失败：只影响这一条，不挡表格（兜底要求） -->
+    <!-- 接口未就绪 / 失败：只影响这一条，不挡表格 -->
     <div v-else-if="error" class="rate-line rate-error" data-testid="rate-error">
       <span class="rate-error-text">统计数据暂不可用</span>
       <el-button link type="primary" class="rate-retry" data-testid="rate-retry" @click="load">重试</el-button>
@@ -55,7 +55,7 @@ const loading = ref(false)
 const error = ref('')
 const data = ref(null)
 
-/** 百分比固定一位小数：与后端 rate 精度一致（HALF_UP 一位） */
+/** 百分比固定一位小数：与后端 rate 精度一致 */
 function rateText(v) {
   const n = Number(v)
   if (!Number.isFinite(n)) return '0.0'
@@ -81,7 +81,7 @@ const groups = computed(() => {
   ]
 })
 
-/** total=0 时显示「暂无人员数据」*/
+/** total=0 时显示「暂无人员数据」 */
 const empty = computed(() => {
   if (!data.value) return true
   return groupOf(data.value.total).total === 0

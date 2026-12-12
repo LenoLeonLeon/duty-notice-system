@@ -15,6 +15,16 @@
         >
       </nav>
       <div class="user">
+        <!-- 深浅色切换 -->
+        <button
+          type="button"
+          class="theme-toggle"
+          :title="isDark ? '切换为浅色模式' : '切换为深色模式'"
+          data-testid="theme-toggle"
+          @click="onToggleTheme"
+        >
+          <span class="theme-icon">{{ isDark ? '☀' : '☾' }}</span>
+        </button>
         <span class="name">{{ auth.displayName }}</span>
         <span class="role">{{ auth.roleText }}</span>
         <span v-if="auth.orgName" class="org">{{ auth.orgName }}</span>
@@ -23,20 +33,62 @@
       </div>
     </header>
     <main class="main">
+      <!--：断网时的统一提示：说明当前是只读快照，避免误以为数据是实时的 -->
+      <div v-if="!offline.online || offline.servedFromSnapshot" class="offline-bar" data-testid="offline-bar">
+        <template v-if="offline.enabled">
+          <b>当前离线（只读）</b>
+          <span class="ob-sub">正在显示 {{ offline.snapshotStamp || offline.savedAt }} 下载到本机的快照（只读）；联网后刷新即恢复实时数据。</span>
+        </template>
+        <template v-else>
+          <b>当前离线</b>
+          <span class="ob-sub">本机没有离线数据，请联网后到「通知」页点「离线可用」下载一次。</span>
+        </template>
+      </div>
       <slot />
     </main>
+    <!-- 回到顶部：全站常驻右下角，位置在「+ 录入通知」悬浮钮（bottom 32px / 高 56px）正上方 -->
+    <button
+      type="button"
+      class="fab-top"
+      title="回到页面最上面"
+      aria-label="回到顶部"
+      data-testid="fab-back-top"
+      @click="scrollToTop"
+    >
+      <span class="fab-top-icon">↑</span>
+      <span class="fab-top-text">顶部</span>
+    </button>
     <!-- 到点提醒（进入页面查一次 + 每 60 秒一次），挂在这里对全站生效 -->
     <ReminderWatcher />
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import ReminderWatcher from './ReminderWatcher.vue'
+import { useOfflineStore } from '../stores/offline.js'
+import { getTheme, toggleTheme } from '../utils/theme.js'
 
 const auth = useAuthStore()
+/**：离线状态（断网提示 + 是否已下载过快照） */
+const offline = useOfflineStore()
+
+/**：深浅色模式（切换后写 localStorage，刷新保持） */
+const isDark = ref(getTheme() === 'dark')
+function onToggleTheme() {
+  const next = toggleTheme()
+  isDark.value = next === 'dark'
+}
+
+/**：回到页面最上面（滚动容器是 window，与列表页 scrollToTop 一致） */
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+onMounted(() => {
+  offline.hydrate()
+})
 const route = useRoute()
 const router = useRouter()
 
@@ -60,8 +112,6 @@ const menus = computed(() => {
   if (auth.isLoggedIn) base.push({ path: '/duty-stats', label: '公差勤务' })
   // 人员管理紧接「公差勤务」，ADMIN/HQ/DEPT 与访客均可见（访客只读）
   if (auth.isLoggedIn) base.push({ path: '/personnel', label: '人员管理' })
-  // 「近期事项」紧跟「人员管理」；中心/部门/技术组与领导（只读）可见，管理员不使用
-  if (auth.isLoggedIn && !auth.isAdmin) base.push({ path: '/recent-items', label: '近期事项' })
   if (auth.isAdmin) {
     base.push({ path: '/admin/users', label: '账号管理' })
     // 契约 17.1：「AI 配置」不再单列，已并入「系统维护」页的 Tab
@@ -168,6 +218,97 @@ function onLogout() {
   color: #fff;
   font-weight: 700;
   box-shadow: inset 0 -2px 0 0 #ffffff;
+}
+
+/* 离线提示条：断网时常驻顶部，颜色偏暖，避免与正常页面混淆 */
+/* 回到顶部：右下角常驻，压在「+ 录入通知」(bottom 32px, 高 56px) 上方 */
+/* 深浅色切换按钮：与导航同色系，不抢视线 */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.theme-toggle:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.fab-top {
+  position: fixed;
+  right: 32px;
+  bottom: 100px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--brand, #1f4e79);
+  background: #fff;
+  border: 1px solid #cfdbe8;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(15, 40, 64, 0.18);
+  cursor: pointer;
+  z-index: 29;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.fab-top:hover {
+  background: #eef4fa;
+  box-shadow: 0 6px 18px rgba(15, 40, 64, 0.24);
+  transform: translateY(-1px);
+}
+
+.fab-top:active {
+  transform: translateY(0);
+}
+
+.fab-top-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* 窄屏只留图标，避免和「+ 录入通知」挤在一起 */
+@media (max-width: 900px) {
+  .fab-top-text {
+    display: none;
+  }
+  .fab-top {
+    padding: 0 12px;
+  }
+}
+
+.offline-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 16px 0;
+  padding: 10px 14px;
+  border: 1px solid #f0d9a8;
+  border-left: 4px solid #d99000;
+  border-radius: 8px;
+  background: #fff8e8;
+  color: #8a5a00;
+  font-size: 17px;
+}
+
+.offline-bar .ob-sub {
+  color: #9a7220;
 }
 
 .user {

@@ -101,7 +101,7 @@
       data-testid="import-error"
     />
 
-    <!-- 表格：列多时在这层容器内部横向滚动；序号列与姓名列 sticky-->
+    <!-- 表格：列多时在这层容器内部横向滚动；序号列与姓名列 sticky -->
     <el-alert
       v-if="loadError && !fallback"
       class="notice"
@@ -253,7 +253,7 @@
     <el-dialog v-model="formVisible" :title="editingId ? '编辑人员' : '新增人员'" width="880px" append-to-body top="6vh">
       <el-form :model="form" label-width="140px" class="edit-form">
         <div class="form-grid">
-          <!-- ：分队/技术组只能维护本单位 → 单位字段置灰，固定自己单位 -->
+          <!--：分队/技术组只能维护本单位 → 单位字段置灰，固定自己单位 -->
           <el-form-item label="所属单位">
             <el-select
               v-model="form.orgId"
@@ -358,7 +358,7 @@ const hiddenKeys = ref(STATUS_COLUMNS.filter((c) => !c.defaultVisible).map((c) =
 const settingsVisible = ref(false)
 const addingColumn = ref(false)
 
-/** 本地内置的 16 个固定列（顺序＝） */
+/** 本地内置的 16 个固定列 */
 const fallbackColumns = computed(() => FIXED_COLUMNS.map((c) => ({ ...c })))
 
 /** 列顺序（按账号记忆）：序号列永远最前，其余按用户调过的先后，未出现过的列排末尾 */
@@ -375,7 +375,7 @@ function applyOrder(cols) {
       return ia - ib
     })
   }
-  // ：序号 + 姓名 永远占据最前两列 —— 它们是冻结列（sticky left:0 / 92px），
+  //：序号 + 姓名 永远占据最前两列 —— 它们是冻结列（sticky left:0 / 92px），
   // 中间一旦插进别的列，冻结块就不连续，横向滚动时姓名会被非冻结列盖住
   const hoist = (key, index) => {
     const i = arr.findIndex((c) => c.key === key)
@@ -435,7 +435,7 @@ const customFormColumns = computed(() =>
 const storeOrgKey = computed(() => (orgFilter.value === '' ? 'all' : orgFilter.value))
 const storeUserKey = computed(() => auth.user?.username || 'anon')
 
-/** ：列顺序按账号记忆（换账号立刻换一套顺序） */
+/**：列顺序按账号记忆（换账号立刻换一套顺序） */
 function reloadColumnOrder() {
   columnOrder.value = loadColumnOrder(storeUserKey.value)
 }
@@ -501,7 +501,7 @@ const { canScrollLeft, canScrollRight, navVisible, navStyleLeft, navStyleRight, 
   useTableScrollNav(tableRef, oneColumnWidth)
 
 /* ————— 单元格取值 ————— */
-/** ：当前状态的展示文案（分类·类型） */
+/**：当前状态的展示文案（分类·类型） */
 function statusText(row) {
   const st = row && row.status
   if (!st) return ''
@@ -510,7 +510,7 @@ function statusText(row) {
   return c && ty ? `${c}·${ty}` : (c || ty)
 }
 
-/** ：状态各列取值 */
+/**：状态各列取值 */
 function statusField(row, key) {
   const st = row && row.status
   if (!st) return ''
@@ -522,7 +522,7 @@ function statusField(row, key) {
   return ''
 }
 
-/** ：状态格底色（只给这一格上色，不整行染） */
+/**：状态格底色（只给这一格上色，不整行染） */
 function statusPillClass(row) {
   const c = row && row.status && row.status.rowColor
   if (c === 'YELLOW') return 'st-yellow'
@@ -541,7 +541,7 @@ function pick(row, col) {
   return v === undefined || v === null ? '' : v
 }
 
-/** 自定义列的值：后端放在 extras 里（person_extra），也兼容扁平返回 */
+/** 自定义列的值：后端放在 extras 里，也兼容扁平返回 */
 function customValue(row, colKey) {
   if (!row) return ''
   const ex = row.extras || row.extra || null
@@ -582,7 +582,7 @@ function applyLocal() {
   let arr = localStore.persons()
   const orgId = Number(orgFilter.value || 0)
   if (orgId) arr = arr.filter((r) => Number(r.orgId) === orgId)
-  // ：兜底数据也要按人员类别筛（接口不可用时界面口径不能变）
+  //：兜底数据也要按人员类别筛（接口不可用时界面口径不能变）
   const t = personTypeFilter.value
   if (t) {
     arr = arr.filter((r) => {
@@ -759,9 +759,9 @@ function resetForm() {
   EDITABLE_FIXED_COLUMNS.forEach((c) => {
     form[c.key] = ''
   })
-  // ：人员类别默认「未分类」＝不写库（后端 body 里 null 表示未分类）
+  //：人员类别默认「未分类」＝不写库（后端 body 里 null 表示未分类）
   form.personType = ''
-  // ：分队/技术组固定本单位，中心/管理员按当前筛选或自己单位兜底
+  //：分队/技术组固定本单位，中心/管理员按当前筛选或自己单位兜底
   form.orgId = unitLocked.value && ownOrgId.value
     ? ownOrgId.value
     : orgFilter.value !== ''
@@ -785,9 +785,9 @@ function openEdit(row) {
     form[c.key] = pick(row, c)
   })
   form.orgId = row.orgId ?? form.orgId
-  // ：分队/技术组提交的单位一律是本单位（后端强制收口，前端先对齐显示）
+  //：分队/技术组提交的单位一律是本单位（后端强制收口，前端先对齐显示）
   if (unitLocked.value && ownOrgId.value) form.orgId = ownOrgId.value
-  // ：下拉预填当前值（后端 personType 为 null／未分类 → NONE，保存时再转 null）
+  //：下拉预填当前值（后端 personType 为 null／未分类 → NONE，保存时再转 null）
   const code = String(row.personType ?? row.person_type ?? '').toUpperCase()
   form.personType = code === 'OFFICER' || code === 'SOLDIER' ? code : 'NONE'
   customFormColumns.value.forEach((c) => {
@@ -797,15 +797,15 @@ function openEdit(row) {
 }
 
 function buildPayload() {
-  // ：DEPT 提交的 orgId 强制本单位（后端另有一道 403/改写，前端不给他别的选择）
+  //：DEPT 提交的 orgId 强制本单位（后端另有一道 403/改写，前端不给他别的选择）
   const orgId = unitLocked.value && ownOrgId.value ? ownOrgId.value : Number(form.orgId) || null
   const payload = { orgId }
   EDITABLE_FIXED_COLUMNS.forEach((c) => {
     payload[c.key] = form[c.key] ?? ''
   })
-  // ：NONE＝未分类，后端按「不落库」处理（未分类存 null）
+  //：NONE＝未分类，后端按「不落库」处理
   payload.personType = form.personType === 'OFFICER' || form.personType === 'SOLDIER' ? form.personType : null
-  // 自定义列的值走后端的 extras（person_extra）
+  // 自定义列的值走后端的 extras
   payload.extras = { ...formExtra }
   return payload
 }
@@ -902,7 +902,7 @@ function noteExport(info) {
 
 async function doExport() {
   exporting.value = true
-  // ：导出列顺序＝界面可见列顺序（隐藏列不导出）
+  //：导出列顺序＝界面可见列顺序（隐藏列不导出）
   const colKeys = visibleColumns.value.map((c) => c.key).join(',')
   try {
     let res = null
@@ -934,7 +934,7 @@ async function doExport() {
       row.seq ?? rowIndex(i),
       ...custom.map((c) => {
         if (c.isCustom) return customValue(row, c.key)
-        // ：人员类别按中文导出（干部/战士/未分类），与后端表头口径一致
+        //：人员类别按中文导出（干部/战士/未分类），与后端表头口径一致
         if (c.key === 'personType') {
           const txt = personTypeTextOf(row)
           return txt === '—' ? '未分类' : txt
@@ -1010,8 +1010,8 @@ async function doImport(file) {
     ElMessage.error(bad)
     return
   }
-  // ：导入必须落到一个具体单位（后端按 orgId + 证件号 upsert）。
-  // ：分队/技术组一律锁本单位（后端也会强制改写/403），中心/管理员在弹窗里挑。
+  //：导入必须落到一个具体单位（后端按 orgId + 证件号 upsert）。
+  //：分队/技术组一律锁本单位（后端也会强制改写/403），中心/管理员在弹窗里挑。
   const targetOrg = unitLocked.value
     ? ownOrgId.value
     : importOrgId.value
@@ -1034,7 +1034,7 @@ async function doImport(file) {
     } catch (e) {
       if (!isNotReady(e)) throw e
       importError.value = `导入接口暂不可用（${e?.message || '接口未就绪'}）：文件已通过格式校验，但后端 的 POST /api/persons/import 就绪前无法写库。请后端接口上线后重试。`
-      ElMessage.error('导入接口暂不可用（后端 尚未实现）')
+      ElMessage.error('导入接口暂不可用')
       return
     }
     const inserted = Number(data?.inserted ?? 0)
@@ -1069,7 +1069,7 @@ watch(settingsVisible, () => bindScroller())
 onMounted(async () => {
   await loadOrgs()
   await loadColumns()
-  // ：分队/技术组只看本单位（中心/管理员看全部）
+  //：分队/技术组只看本单位（中心/管理员看全部）
   if (auth.isUnit && auth.orgId) orgFilter.value = Number(auth.orgId)
   loadHidden()
   await reload()
@@ -1134,7 +1134,7 @@ defineExpose({
 }
 
 .float-nav {
-  /* ：固定悬浮在视口垂直中央（top 由 JS 给 50vh），横向贴表格左右边缘，
+  /*：固定悬浮在视口垂直中央（top 由 JS 给 50vh），横向贴表格左右边缘，
      不再随页面滚动跑出屏幕 */
   position: fixed;
   z-index: 12;
@@ -1324,7 +1324,7 @@ defineExpose({
   box-shadow: -2px 0 4px -2px rgba(31, 78, 121, 0.28);
 }
 
-/* ：当前状态小胶囊（只给这一格上色） */
+/*：当前状态小胶囊（只给这一格上色） */
 .status-pill {
   display: inline-block;
   padding: 2px 10px;

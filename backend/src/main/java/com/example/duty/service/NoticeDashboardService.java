@@ -35,7 +35,7 @@ import java.util.Map;
  * <p><b>口径来源</b>（不自创第二套）：
  * <ul>
  *   <li>可见性三条规则逐条照抄 {@code NoticeService#buildWhere}；只去掉列表专用的
- *       tab / keyword / workTypes 三个分支，明确不加 {@code complete} 过滤。</li>
+ *       tab / keyword / workTypes 三个分支 明确不加 {@code complete} 过滤。</li>
  *   <li>逾期 = {@code !complete && 有效节点天差 < 0}，与 {@code NoticeService#toItem}
  *       的 {@code !complete && activeDiff != null && activeDiff < 0} 同一口径；
  *       有效节点与 {@code NoticeService#classify} 一致，天差复用
@@ -43,7 +43,7 @@ import java.util.Map;
  * </ul>
  *
  * <p><b>取数次数固定 5 次</b>：通知 id → 通知 → 节点（IN 批量）→ 接收行（IN 批量）→ 组织名，
- * 全部在内存聚合，不随通知条数增长（「不许 N+1」）。
+ * 全部在内存聚合，不随通知条数增长。
  */
 @Service
 public class NoticeDashboardService {
@@ -52,7 +52,7 @@ public class NoticeDashboardService {
     private static final int ITEM_MAX = 20;
     /** 最紧迫 TOP5。 */
     private static final int URGENT_MAX = 5;
-    /** byStatus 固定四条与固定顺序（：计数为 0 也要返回）。 */
+    /** byStatus 固定四条与固定顺序。 */
     private static final List<String> STATUS_ORDER = List.of(
             NoticeRecipient.UNVIEWED, NoticeRecipient.VIEWED,
             NoticeRecipient.ACCEPTED, NoticeRecipient.DONE);
@@ -63,7 +63,7 @@ public class NoticeDashboardService {
             NoticeRecipient.DONE, "已完成");
     /** 存量行 category 为空的展示口径：与前端现有 `row.category || '未分类'` 一致。 */
     private static final String CATEGORY_BLANK = "未分类";
-    /** byWorkType 固定顺序：先长期后短期（第 5 块是「长期 / 短期对比」）。 */
+    /** byWorkType 固定顺序：先长期后短期。 */
     private static final List<String> WORK_TYPE_ORDER = List.of("LONG", "SHORT");
 
     private final NoticeRepository noticeRepo;
@@ -126,7 +126,7 @@ public class NoticeDashboardService {
      *      &lt;&gt; 'PRIVATE' or n.creator_id
      *      = :viewerId)
      * and exists (... r.org_id = :orgId)  | 同（readOrgId 非 null 才拼）
-     * and n.complete = 0 / tab 分支       | 不拼（：含已整条完成的，不套 tab）
+     * and n.complete = 0 / tab 分支       | 不拼
      * </pre>
      */
     private String visibilityWhere(Long readOrgId, Map<String, Object> params, Long viewerId) {
@@ -158,7 +158,7 @@ public class NoticeDashboardService {
      * 批量取通知、节点、接收行后按通知聚合。
      * <p>范围只决定「哪些通知」进入统计，<b>不裁剪接收行</b>：byStatus / byUnit / items 的
      * doneUnits / totalUnits 一律用范围内通知的全部 {@code notice_recipient}，
-     * 与 {@code NoticeService#unitSummary}、详情页 {@code units} 同一份数据（已同步）。
+     * 与 {@code NoticeService#unitSummary}、详情页 {@code units} 同一份数据。
      */
     private List<Row> loadRows(Long readOrgId, Long viewerId) {
         Map<String, Object> params = new HashMap<>();
@@ -300,7 +300,7 @@ public class NoticeDashboardService {
 
     /**
      * 四状态计数视图：{@code byStatus} 与 {@code byUnit[].statuses} 共用这一份顺序与文案，
-     * 计数为 0 也返回（：四条固定齐全，顺序 UNVIEWED→VIEWED→ACCEPTED→DONE）。
+     * 计数为 0 也返回。
      */
     private static List<Map<String, Object>> statusCounts(Map<String, Integer> counts) {
         List<Map<String, Object>> out = new ArrayList<>(STATUS_ORDER.size());
@@ -346,9 +346,9 @@ public class NoticeDashboardService {
     }
 
     /**
-     * 按接收单位分组（/ ）：{@code notices} = 该单位收到的通知数、
+     * 按接收单位分组：{@code notices} = 该单位收到的通知数、
      * {@code done} = 该单位 DONE 的接收行数。
-     * <p>③ 的四段堆叠条需要每单位四状态计数，故额外返回 {@code statuses}
+     * <p>§53.4③ 的四段堆叠条需要每单位四状态计数，故额外返回 {@code statuses}
      * （与 {@code byStatus} 同一套顺序/文案、同一份接收行）；
      * 一条通知对一个单位只落一行接收记录，因此 {@code statuses} 计数之和 == {@code notices}。
      */

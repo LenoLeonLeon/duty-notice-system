@@ -38,7 +38,7 @@ public class AiService {
 
     private static final Set<String> CATEGORIES = Set.of("军事", "政工", "后勤", "其他");
     private static final int RAW_LIMIT = 2000;
-    /** 节点与基准日最多相差的年数（后端二次校验） */
+    /** 节点与基准日最多相差的年数 */
     private static final int MAX_YEARS = 3;
 
     private final AiConfigRepository aiRepo;
@@ -93,7 +93,7 @@ public class AiService {
 
     /** POST /api/notices/ai-parse 的业务实现。任何异常都回退，绝不抛 500。 */
     public Map<String, Object> parseNotice(String content, String title, LocalDate baseDate) {
-        // ：只解析正文，标题/文件名里的日期（例如仅出现年份 2026）不属于时间节点
+        //：只解析正文，标题/文件名里的日期（例如仅出现年份 2026）不属于时间节点
         String text = bodyOnly(content, title);
         LocalDate base = baseDate == null ? LocalDate.now() : baseDate;
         AiConfig cfg = config();
@@ -108,7 +108,7 @@ public class AiService {
             String raw = callModel(cfg, text, base);
             Map<String, Object> parsed = extractJson(raw);
             Map<String, Object> data = normalize(parsed, text, raw, base);
-            // /：节点来源不再由 AI 说了算 —— 本地 DateParser 优先 + 虚构守卫
+            // §31.2/§31.3：节点来源不再由 AI 说了算 —— 本地 DateParser 优先 + 虚构守卫
             applyNodeSource(data, text, base);
             data.put("source", "ai");
             data.put("raw", truncate(raw, RAW_LIMIT));
@@ -178,7 +178,7 @@ public class AiService {
     }
 
     /**
-     * 本地规则节点（/ ）：按基准日解析，最多 10 个。
+     * 本地规则节点：按基准日解析，最多 10 个。
      * <p>{@code matchedText} 为空的候选（解析器连原文片段都对不上）一律丢弃，
      * 这是 要求的「必须能对应原文」约束。
      */
@@ -310,7 +310,7 @@ public class AiService {
     }
 
     /**
-     * 系统提示词（/ ）：基准日期显式告知，标题里的日期不算时间节点，
+     * 系统提示词：基准日期显式告知，标题里的日期不算时间节点，
      * 纯年份与模糊表述不产出，联系人/电话一并抽取。
      */
     private String systemPrompt(LocalDate baseDate) {
@@ -463,7 +463,7 @@ public class AiService {
     }
 
     /**
-     * 后端二次校验（第 6 条）：AI 返回的节点逐个检查，命中任一规则即丢弃并计入 dropped。
+     * 后端二次校验：AI 返回的节点逐个检查，命中任一规则即丢弃并计入 dropped。
      *
      * @return 丢弃原因；null 表示可以保留
      */
@@ -510,7 +510,7 @@ public class AiService {
         return p == null ? null : p.time();
     }
 
-    // ==================== 联系人 / 联系方式====================
+    // ==================== 联系人 / 联系方式 ====================
 
     private static final Pattern P_CONTACT = Pattern.compile("联系人[:：]?\\s*([\\u4e00-\\u9fa5]{2,4})");
     private static final Pattern P_MOBILE = Pattern.compile("(?<![\\d-])1[3-9]\\d{9}(?![\\d-])");
@@ -577,7 +577,7 @@ public class AiService {
         if (raw == null || raw.isBlank()) {
             return null;
         }
-        String s = raw.replaceAll("[\\s:：,，。.、]", "");
+        String s = raw.replaceAll("[\\s:：,。.、]", "");
         for (String suffix : NAME_SUFFIX) {
             if (s.endsWith(suffix) && s.length() > suffix.length()) {
                 s = s.substring(0, s.length() - suffix.length());
@@ -616,7 +616,7 @@ public class AiService {
 
         List<Map<String, Object>> nodes = new ArrayList<>();
         int dropped = 0;
-        // ：正文无时间字眼 → 一个节点都不产出（本地规则同样受守卫约束）
+        //：正文无时间字眼 → 一个节点都不产出（本地规则同样受守卫约束）
         boolean guarded = hasTimeWord(content);
         List<DateParser.Parsed> parsed = DateParser.parseAll(content, base);
         for (DateParser.Parsed p : parsed) {

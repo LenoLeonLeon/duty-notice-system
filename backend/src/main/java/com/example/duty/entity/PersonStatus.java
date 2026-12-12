@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 人员在位状态——，字段改造按 。
+ * 人员在位状态—，字段改造按。
  *
  * <p>填写的只能是记录所属单位的 DEPT 账号（一部/二部/技术组）；中心/管理员/访客只读。
  * 排序与整行配色都以 {@code fill_time} / 新时间字段为准，见 {@code PersonStatusService}。
@@ -30,7 +30,7 @@ import java.time.LocalDateTime;
         })
 public class PersonStatus {
 
-    /** 分类（：由 type_code 推导，不接受用户直接选） */
+    /** 分类 */
     public static final String IN_PLACE = "IN_PLACE";
     public static final String ABSENT = "ABSENT";
 
@@ -39,7 +39,7 @@ public class PersonStatus {
     public static final String APPROVED = "APPROVED";
     public static final String REJECTED = "REJECTED";
 
-    /** 类型码（五种） */
+    /** 类型码 */
     public static final String TRIP = "TRIP";
     public static final String SECONDMENT = "SECONDMENT";
     public static final String LEAVE = "LEAVE";

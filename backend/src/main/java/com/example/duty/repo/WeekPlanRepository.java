@@ -11,10 +11,10 @@ public interface WeekPlanRepository extends JpaRepository<WeekPlan, Long> {
 
     List<WeekPlan> findByOwnerUserIdOrderByWeekStartDesc(Long ownerUserId);
 
-    /** 按添加顺序倒序：刚新建的那一周排最上面，早的往下沉（用户 要求） */
+    /** 按添加顺序倒序：刚新建的那一周排最上面，早的往下沉 */
     List<WeekPlan> findByOwnerUserIdOrderByIdDesc(Long ownerUserId);
 
-    /** 越权一律按「不存在」处理（：只能操作自己账号的周） */
+    /** 越权一律按「不存在」处理 */
     Optional<WeekPlan> findByIdAndOwnerUserId(Long id, Long ownerUserId);
 
     Optional<WeekPlan> findByOwnerUserIdAndWeekStart(Long ownerUserId, LocalDate weekStart);

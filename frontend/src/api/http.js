@@ -43,7 +43,11 @@ http.interceptors.response.use(
     const body = res.data
     // 契约（增补 13.4）：业务结果一律 HTTP 200 + body code，必须按 res.data.code 判断
     if (body && typeof body === 'object' && Object.prototype.hasOwnProperty.call(body, 'code')) {
-      if (body.code === 0) return body.data
+      if (body.code === 0) {
+        //：有真实数据回来 → 通知离线模块「现在是在线状态」
+        try { window.dispatchEvent(new Event('duty:online-data')) } catch (e) { /* 忽略 */ }
+        return body.data
+      }
       const err = new Error(body.message || '请求失败')
       err.code = body.code
       err.payload = body
@@ -90,6 +94,12 @@ http.interceptors.response.use(
       localStorage.removeItem(USER_KEY)
       if (hadToken && typeof unauthorizedHandler === 'function') unauthorizedHandler()
     }
+    //：断网兜底 —— 没有 response（网络层失败）且本机存过快照时，直接用快照返回。
+    // 只在「请求完全没有响应」时生效；服务端返回的业务错误不回落，避免掩盖真实问题。
+    if (!error.response) {
+      const offline = await trySnapshot(error.config)
+      if (offline) return offline
+    }
     return Promise.reject(err)
   }
 )
@@ -101,6 +111,28 @@ if (String(import.meta.env.VITE_USE_MOCK) === 'true') {
   attachMockAdapter(http)
   // eslint-disable-next-line no-console
   console.warn('[mock] VITE_USE_MOCK=true：所有 /api 请求走本地假数据，未连接后端 8080')
+}
+
+
+/**
+ * 从本机快照里取这次请求的数据（仅断网时用）。
+ * 命中的会打上 __offline 标记，页面据此提示「这是几点几分的离线快照」。
+ */
+async function trySnapshot(config) {
+  if (!config || !config.url) return null
+  try {
+    // 延迟 import：只有真断网才加载离线模块，正常使用完全不受影响
+    const { useOfflineStore } = await import('../stores/offline.js')
+    const store = useOfflineStore()
+    const hit = await store.lookup(config.baseURL, config.url, config.params)
+    if (!hit) return null
+    store.servedFromSnapshot = true
+    store.snapshotStamp = hit.savedAt || ''
+    try { window.dispatchEvent(new CustomEvent('duty:offline-data', { detail: { savedAt: hit.savedAt } })) } catch (e) { /* 忽略 */ }
+    return { ...(hit.data || {}), __offline: true, __offlineSavedAt: hit.savedAt, __offlineExact: hit.exact }
+  } catch (e) {
+    return null
+  }
 }
 
 export default http

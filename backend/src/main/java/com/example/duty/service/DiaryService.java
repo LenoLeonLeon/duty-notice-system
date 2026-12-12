@@ -49,7 +49,7 @@ public class DiaryService {
 
     private static final Logger log = LoggerFactory.getLogger(DiaryService.class);
 
-    /** 业务口固定顺序*/
+    /** 业务口固定顺序 */
     private static final List<String> CATEGORY_ORDER = List.of("军事", "政工", "后勤", "其他");
     /** 未分类/脏数据归到「其他」，保证不丢数据 */
     private static final String FALLBACK_CATEGORY = "其他";
@@ -64,7 +64,7 @@ public class DiaryService {
     private static final int SIZE_CATEGORY = 14;
     private static final int SIZE_BODY = 12;
 
-    /** 正文中文字体（：仿宋_GB2312 / 宋体）；标题用宋体，字体不超出契约点名的两种 */
+    /** 正文中文字体；标题用宋体，字体不超出契约点名的两种 */
     private static final String FONT_BODY = "仿宋_GB2312";
     private static final String FONT_HEADING = "宋体";
 
@@ -109,7 +109,7 @@ public class DiaryService {
         LocalDateTime to = today.plusDays(1).atStartOfDay();
 
         List<Notice> completed = noticeRepo.findCompletedBetween(from, to);
-        // 二/三章按通知日期（notice_date）判定，覆盖 的 created_at 口径
+        // 二/三章按通知日期（notice_date）判定 覆盖 的 created_at 口径
         List<Notice> pending = noticeRepo.findUnfinishedByNoticeDate(today);
         List<Notice> longTerm = noticeRepo.findUnfinishedBeforeNoticeDate(today);
 
@@ -329,7 +329,7 @@ public class DiaryService {
         addPlain(doc, summaryText(summary), SIZE_BODY, false, ParagraphAlignment.LEFT, true);
     }
 
-    /** 把统计数字拼成那一段话（规定的句式与口径）。 */
+    /** 把统计数字拼成那一段话。 */
     static String summaryText(Map<String, Object> summary) {
         @SuppressWarnings("unchecked")
         Map<String, Map<String, Object>> byCategory =

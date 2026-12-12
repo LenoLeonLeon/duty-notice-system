@@ -5,7 +5,8 @@ import { useAuthStore } from '../stores/auth.js'
 // 直接刷新深层页面也不会 404，无需后端额外加 SPA fallback。
 // 若后端已配置 index.html 回退，可把 createWebHashHistory 换成 createWebHistory（见 README）。
 const routes = [
-  { path: '/', redirect: '/notices' },
+  // 领导（访客）默认进「通知态势」，其它角色进通知列表
+  { path: '/', redirect: () => (useAuthStore().isVisitor ? '/notice-dashboard' : '/notices') },
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { public: true } },
   {
     path: '/notices',
@@ -72,14 +73,6 @@ const routes = [
     component: () => import('../views/PersonnelView.vue'),
     meta: { title: '人员管理', roles: ['ADMIN', 'HQ', 'DEPT', 'GUEST'] }
   },
-  {
-    // 近期事项（应对抽查的条目梳理），紧接「人员管理」之后。
-    // 管理员不使用该模块（后端同样 403），领导只读。
-    path: '/recent-items',
-    name: 'recent-items',
-    component: () => import('../views/RecentItemsView.vue'),
-    meta: { title: '近期事项', roles: ['HQ', 'DEPT', 'GUEST'] }
-  },
   // 「值班排班表」已删除（导航项、路由、页面、接口全删），
   // 直访该路径由末尾的 catch-all 落到 #/notices。
   // 技术组「会议统计」已下线，导航项与路由一并移除。
@@ -136,15 +129,16 @@ router.beforeEach(async (to) => {
   }
   // /admin/* 仅 ADMIN
   const roles = to.meta?.roles
+  const home = auth.isVisitor ? '/notice-dashboard' : '/notices'
   if (roles && !roles.includes(auth.role)) {
-    return { path: '/notices' }
+    return { path: home }
   }
   // 技术组专属模块：不是「DEPT + 组织名含技术组」、
   // 也不是「归属技术组的访客」一律弹回通知列表。
   // 老会话缓存可能缺 orgName，此时先向 /api/auth/me 补齐再判定。
   if (to.meta?.techRoomOnly) {
     if (!auth.isTechView) await auth.ensureOrgName()
-    if (!auth.isTechView) return { path: '/notices' }
+    if (!auth.isTechView) return { path: home }
   }
   return true
 })

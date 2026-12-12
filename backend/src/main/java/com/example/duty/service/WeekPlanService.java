@@ -43,7 +43,7 @@ import java.util.Set;
  * 周工作安排。
  *
  * <p><b>权限</b>：{@code HQ}（中心）与 {@code DEPT}（一部/二部/技术组）都能用，
- * ADMIN 保持 403（开放范围）。
+ * ADMIN 保持 403。
  * <p><b>归属</b>：只能操作自己账号名下的周与其行，越权一律 404。
  * <p><b>排序</b>：items 按 work_date 升序 → 上午在下午之前 → sort_no 升序。
  * <p><b>标题</b>：一律带年份（同年 {@code 2026年11月9日-11月15日}，
@@ -59,9 +59,9 @@ public class WeekPlanService {
     private static final int WEEK_DAYS = 6;
     private static final int CONTENT_MAX = 500;
     private static final int PERSON_MAX = 100;
-    /** 整周备注上限（：varchar(2000)） */
+    /** 整周备注上限 */
     private static final int REMARK_MAX = 2000;
-    /** 表头（：日期/星期 ｜ 时间 ｜ 主要内容 ｜ 人员） */
+    /** 表头 */
     private static final String[] EXPORT_HEADERS = {"日期/星期", "时间", "主要内容", "人员"};
     private static final String[] WEEKDAY_CN = {"周一", "周二", "周三", "周四", "周五", "周六", "周日"};
 
@@ -224,7 +224,7 @@ public class WeekPlanService {
     /**
      * POST /api/week-plans/{id}/items：加一行。
      *
-     * <p><b>缺陷修复</b>：返回**新建行本身**（{@code id / planId / sortNo /
+     * <p><b> 缺陷修复</b>：返回**新建行本身**（{@code id / planId / sortNo /
      * workDate / period / content / person}），不再返回整周详情。此前返回 {@code detail(planId)}，
      * 其 {@code data.id} 是**周的 id**，前端把它写成 {@code row.id} 后：
      * 该 id 无对应行 → PUT 404，内容从未入库（数据消失）；恰好命中别的周的行 → 改到别人那条（串行）。
@@ -671,7 +671,7 @@ public class WeekPlanService {
 
     // ==================== 导出三选项 ====================
 
-    /** 导出选中若干周：一个 xlsx，每周一个 sheet（-1）。 */
+    /** 导出选中若干周：一个 xlsx，每周一个 sheet。 */
     @Transactional(readOnly = true)
     public ExportFile exportSelected(List<Long> ids) {
         AuthContext.CurrentUser u = requireTechRoom();
@@ -692,7 +692,7 @@ public class WeekPlanService {
         return buildBook(plans, "周工作安排-选中" + plans.size() + "周.xlsx");
     }
 
-    /** 导出当前账号全部周（-2）。 */
+    /** 导出当前账号全部周。 */
     @Transactional(readOnly = true)
     public ExportFile exportAll() {
         AuthContext.CurrentUser u = requireTechRoom();
@@ -703,7 +703,7 @@ public class WeekPlanService {
         return buildBook(plans, "周工作安排-全部.xlsx");
     }
 
-    /** 按日期范围导出：凡与 [from,to] **有交集**的周（-3）。 */
+    /** 按日期范围导出：凡与 [from,to] **有交集**的周。 */
     @Transactional(readOnly = true)
     public ExportFile exportRange(String fromRaw, String toRaw) {
         AuthContext.CurrentUser u = requireTechRoom();

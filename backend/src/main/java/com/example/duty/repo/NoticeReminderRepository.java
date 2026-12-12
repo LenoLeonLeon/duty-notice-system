@@ -11,7 +11,7 @@ public interface NoticeReminderRepository extends JpaRepository<NoticeReminder, 
 
     Optional<NoticeReminder> findByNoticeIdAndUserId(Long noticeId, Long userId);
 
-    /** 到点且未推送过*/
+    /** 到点且未推送过 */
     List<NoticeReminder> findByUserIdAndFiredFalseAndRemindAtLessThanEqual(Long userId, LocalDateTime now);
 
     void deleteByNoticeId(Long noticeId);

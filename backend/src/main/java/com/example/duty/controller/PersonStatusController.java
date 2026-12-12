@@ -44,8 +44,8 @@ public class PersonStatusController {
 
     /**
      * 筛选：category / typeCode（多值逗号分隔）/ orgId / keyword / from / to / reviewStatus
-     * + backed（：0=在队（默认）/ 1=已归队 / all=全部）
-     * + phase（：active=现在有变动（默认）/ upcoming=未到时间 / all=不按相位过滤）。
+     * + backed（§44.4：0=在队（默认）/ 1=已归队 / all=全部）
+     * + phase（§50.1：active=现在有变动（默认）/ upcoming=未到时间 / all=不按相位过滤）。
      */
     @GetMapping
     public Map<String, Object> list(@RequestParam(required = false) Long orgId,
@@ -77,26 +77,26 @@ public class PersonStatusController {
         return ApiResult.ok();
     }
 
-    /** POST /api/person-status/{id}/approve → 审核通过（，仅中心/管理员） */
+    /** POST /api/person-status/{id}/approve → 审核通过 */
     @PostMapping("/{id}/approve")
     public Map<String, Object> approve(@PathVariable Long id) {
         return ApiResult.ok(service.approve(id));
     }
 
-    /** POST /api/person-status/{id}/reject body {note} → 退回 + 退回原因（，仅中心/管理员） */
+    /** POST /api/person-status/{id}/reject body {note} → 退回 + 退回原因 */
     @PostMapping("/{id}/reject")
     public Map<String, Object> reject(@PathVariable Long id,
                                       @RequestBody(required = false) Map<String, Object> body) {
         return ApiResult.ok(service.reject(id, body));
     }
 
-    /** POST /api/person-status/{id}/back → 归队确认（，本单位 DEPT + 中心/管理员） */
+    /** POST /api/person-status/{id}/back → 归队确认 */
     @PostMapping("/{id}/back")
     public Map<String, Object> back(@PathVariable Long id) {
         return ApiResult.ok(service.back(id));
     }
 
-    /** POST /api/person-status/{id}/unback → 撤销归队确认（，权限同 back，未归队 409） */
+    /** POST /api/person-status/{id}/unback → 撤销归队确认 */
     @PostMapping("/{id}/unback")
     public Map<String, Object> unback(@PathVariable Long id) {
         return ApiResult.ok(service.unback(id));
@@ -112,14 +112,14 @@ public class PersonStatusController {
         return ApiResult.ok(service.recentBacked(days, orgId));
     }
 
-    /** GET /api/person-status/yearly?year=&orgId= → 全年状态统计（，年终总结用） */
+    /** GET /api/person-status/yearly?year=&orgId= → 全年状态统计 */
     @GetMapping("/yearly")
     public Map<String, Object> yearly(@RequestParam(required = false) Integer year,
                                       @RequestParam(required = false) Long orgId) {
         return ApiResult.ok(service.yearly(year, orgId));
     }
 
-    /** GET /api/person-status/yearly/export?year=&orgId= → .xlsx 两个 sheet*/
+    /** GET /api/person-status/yearly/export?year=&orgId= → .xlsx 两个 sheet */
     @GetMapping("/yearly/export")
     public void yearlyExport(@RequestParam(required = false) Integer year,
                              @RequestParam(required = false) Long orgId,
@@ -167,7 +167,7 @@ public class PersonStatusController {
         log.info("导出人员在位状态：{} 字节（{}）", file.bytes().length, file.fileName());
     }
 
-    /** POST /api/person-status/import?orgId=（multipart，匹配键=姓名，） */
+    /** POST /api/person-status/import?orgId= */
     @PostMapping("/import")
     public Map<String, Object> importFile(
             @RequestParam(value = "file", required = false) MultipartFile file,

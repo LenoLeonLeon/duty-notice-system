@@ -963,7 +963,7 @@ async function changeGroupPeriod(weekId, row) {
 /**
  * 内容与人员成对保存：draft 先 POST 换回 id，之后都走 PUT。
  *
- * 【· BUG 根因】POST /week-plans/{id}/items 旧实现返回的是整周详情
+ * 【 第 28.1 节 · BUG 根因】POST /week-plans/{id}/items 旧实现返回的是整周详情
  * `detail(planId)`，其 data.id 是【周 id】。若把周 id 当行 id 写进 row.id：
  *   · 该 id 无对应行 → 后续 PUT 404，内容从未入库 → 离开页面就「消失」
  *   · 该 id 恰好命中别的周的行 → 改动写到别人那条 → 「串行」

@@ -147,7 +147,7 @@ public class DutyStatService {
         DutyStat s = new DutyStat();
         s.setOwnerUserId(u.userId());
         s.setOwnerName(displayNameOf(u.userId()));
-        // ：录入单位 = 创建者组织名快照，写入后不可编辑
+        //：录入单位 = 创建者组织名快照，写入后不可编辑
         s.setEntryUnit(clip(orgNameOf(u.orgId()), ENTRY_UNIT_MAX));
         apply(s, body, u, true);
         LocalDateTime now = LocalDateTime.now();
@@ -241,7 +241,7 @@ public class DutyStatService {
         m.put("person", s.getPerson());
         m.put("timeText", s.getTimeText());
         m.put("note", s.getNote());
-        // ：录入单位/录入时间，自动填充、不可编辑
+        //：录入单位/录入时间，自动填充、不可编辑
         m.put("entryUnit", s.getEntryUnit());
         m.put("entryTime", s.getCreatedAt() == null ? null : ENTRY_TIME_FMT.format(s.getCreatedAt()));
         m.put("createdAt", DateParser.format(s.getCreatedAt()));

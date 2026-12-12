@@ -201,7 +201,7 @@ async function loadOrgs() {
   try {
     const res = await orgApi.list()
     const arr = Array.isArray(res) ? res : res?.items || []
-    // 契约 ：org 有 id/name/level（2=中心 3=分队）；level 缺失时按“全部”处理，避免误过滤
+    // 契约：org 有 id/name/level（2=中心 3=分队）；level 缺失时按“全部”处理，避免误过滤
     const units = arr.filter((o) => o.level === undefined || o.level === null || Number(o.level) === 3)
     orgOptions.value = units.map((o) => ({ id: o.id, name: o.name }))
     if (!isEdit.value) {

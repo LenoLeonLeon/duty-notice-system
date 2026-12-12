@@ -84,7 +84,7 @@ public class WeekPlanController {
         writeXlsx(service.export(id), "week-plan.xlsx", resp);
     }
 
-    /** 导出选中的表（-1）：body {@code {"ids":[1,2,3]}} → 一个 xlsx，每周一个 sheet。 */
+    /** 导出选中的表：body {@code {"ids":[1,2,3]}} → 一个 xlsx，每周一个 sheet。 */
     @PostMapping("/export")
     public void exportSelected(@RequestBody(required = false) Map<String, Object> body,
                                HttpServletResponse resp) throws IOException {
@@ -92,13 +92,13 @@ public class WeekPlanController {
         writeXlsx(file, "week-plans.xlsx", resp);
     }
 
-    /** 导出所有表（-2）：当前账号全部周。 */
+    /** 导出所有表：当前账号全部周。 */
     @GetMapping("/export-all")
     public void exportAll(HttpServletResponse resp) throws IOException {
         writeXlsx(service.exportAll(), "week-plans-all.xlsx", resp);
     }
 
-    /** 按日期范围导出（-3）：与 [from,to] 有交集的周。 */
+    /** 按日期范围导出：与 [from,to] 有交集的周。 */
     @GetMapping("/export-range")
     public void exportRange(@RequestParam(value = "from", required = false) String from,
                             @RequestParam(value = "to", required = false) String to,

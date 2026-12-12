@@ -51,7 +51,7 @@ public class NoticeAnnotation {
     @Column(name = "display_name", length = 50)
     private String displayName;
 
-    /** 写入时快照的级别：{@link #LEVEL_HQ} / {@link #LEVEL_DEPT} / {@link #LEVEL_TECH}*/
+    /** 写入时快照的级别：{@link #LEVEL_HQ} / {@link #LEVEL_DEPT} / {@link #LEVEL_TECH} */
     @Column(name = "level", length = 10)
     private String level;
 

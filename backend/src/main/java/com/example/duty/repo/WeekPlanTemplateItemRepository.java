@@ -10,6 +10,6 @@ public interface WeekPlanTemplateItemRepository extends JpaRepository<WeekPlanTe
 
     List<WeekPlanTemplateItem> findByTemplateId(Long templateId);
 
-    /** 越权一律按「不存在」处理：条目必须属于本单位模板*/
+    /** 越权一律按「不存在」处理：条目必须属于本单位模板 */
     Optional<WeekPlanTemplateItem> findByIdAndTemplateId(Long id, Long templateId);
 }

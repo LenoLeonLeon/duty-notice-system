@@ -49,14 +49,14 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 人员在位状态——骨架，字段/筛选/导入按 **改造**。
+ * 人员在位状态— 骨架，字段/筛选/导入按 **§38 改造**。
  *
- * <p>权限（/ -1，`不变`）：**填写的只能是记录所属单位的 DEPT 账号**（一部/二部/技术组），
+ * <p>权限：**填写的只能是记录所属单位的 DEPT 账号**（一部/二部/技术组），
  * HQ / ADMIN / GUEST 只读（403）。读范围由 {@link ScopeService} 推导。
  *
  * <p>排序：{@code fill_time desc}。
  *
- * <p>整行配色（，后端为准）：离队时间或归队时间 {@code = 昨天 → YELLOW}、
+ * <p>整行配色：离队时间或归队时间 {@code = 昨天 → YELLOW}、
  * {@code = 明天 → RED}、其它 {@code null}。
  */
 @Service
@@ -64,12 +64,12 @@ public class PersonStatusService {
 
     private static final Logger log = LoggerFactory.getLogger(PersonStatusService.class);
 
-    /** 五种类型，顺序即前端下拉顺序*/
+    /** 五种类型，顺序即前端下拉顺序 */
     public static final List<String> TYPES = List.of(
             PersonStatus.TRIP, PersonStatus.SECONDMENT,
             PersonStatus.LEAVE, PersonStatus.TRAINING, PersonStatus.HOSPITAL);
 
-    /** type_code → category（表：出差/借调=在位，探亲休假/学习培训/住院=不在位） */
+    /** type_code → category */
     private static final Map<String, String> TYPE_CATEGORY = Map.of(
             PersonStatus.TRIP, PersonStatus.IN_PLACE,
             PersonStatus.SECONDMENT, PersonStatus.IN_PLACE,
@@ -103,12 +103,12 @@ public class PersonStatusService {
         TEXT_TYPE.put("帮工", PersonStatus.SECONDMENT);
     }
 
-    /** 分类中文（：在位 / 不在位） */
+    /** 分类中文 */
     private static final Map<String, String> CATEGORY_TEXT = Map.of(
             PersonStatus.IN_PLACE, "在位",
             PersonStatus.ABSENT, "不在位");
 
-    /** 审核状态中文（：待审核 / 已通过 / 已退回） */
+    /** 审核状态中文 */
     private static final Map<String, String> REVIEW_TEXT = new LinkedHashMap<>();
 
     static {
@@ -121,7 +121,7 @@ public class PersonStatusService {
     public static final String YELLOW = "YELLOW";
     public static final String RED = "RED";
 
-    /** ：在位状态的三个相位 —— 现在有变动（默认）/ 未到时间 / 全部。 */
+    /**：在位状态的三个相位 —— 现在有变动（默认）/ 未到时间 / 全部。 */
     public static final String PHASE_ACTIVE = "active";
     public static final String PHASE_UPCOMING = "upcoming";
     public static final String PHASE_ALL = "all";
@@ -137,7 +137,7 @@ public class PersonStatusService {
     private static final DateTimeFormatter OUT_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter OUT_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    /** 时间列可接受的输入格式（"yyyy-MM-dd" 补 00:00，明确要求） */
+    /** 时间列可接受的输入格式 */
     private static final List<DateTimeFormatter> TIME_FORMATS = List.of(
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"),
@@ -202,9 +202,9 @@ public class PersonStatusService {
 
     /**
      * 列表：分类 / 类型（多值逗号分隔）/ 单位 / 关键字（姓名·地点·责任人）/ 日期范围 / 审核状态，
-     * 按 {@code fill_time desc} 排，最新的填报在最上（/ ）。
+     * 按 {@code fill_time desc} 排，最新的填报在最上。
      *
-     * <p>可见性：APPROVED 全员可见；PENDING/REJECTED 只有「该记录 org_id 所属单位的账号 +
+     * <p>§41.2 可见性：APPROVED 全员可见；PENDING/REJECTED 只有「该记录 org_id 所属单位的账号 +
      * 中心 + 管理员」看得到——分队看别单位的未审核记录会被这一层直接滤掉。
      */
     @Transactional(readOnly = true)
@@ -243,7 +243,7 @@ public class PersonStatusService {
             if (!backedMatches(s, backedFilter)) {
                 continue;
             }
-            // ：权限（visibleTo，已在最前）过滤完再按相位收口，与其它筛选叠加
+            //：权限（visibleTo，已在最前）过滤完再按相位收口，与其它筛选叠加
             if (!phaseMatches(s, phaseFilter, today)) {
                 continue;
             }
@@ -291,7 +291,7 @@ public class PersonStatusService {
      * <ul>
      *   <li>人员范围 = 当前账号可见的名册（复用 {@link #resolveReadOrg}：中心/管理员全部，
      *       DEPT 本单位，访客按 {@link ScopeService} 推导）</li>
-     *   <li>不在位 = 该人存在一条**当前账号可见**（{@link #visibleTo}，）、类型
+     *   <li>不在位 = 该人存在一条**当前账号可见**、类型
      *       {@code ABSENT} 的记录，且「离队时间 &lt;= date」且「归队时间为空 或 &gt; date」</li>
      *   <li>在位 = 其余所有人；干部/战士按 {@code person_type} 分组，未分类只进总计</li>
      *   <li>rate = inPlace / total × 100，保留一位小数（HALF_UP）；total=0 时 0.0</li>
@@ -312,7 +312,7 @@ public class PersonStatusService {
         }
 
         // 当天不在位的人员 id：只看当前账号可见的状态记录（中心含待审核，分队只看本单位）
-        // ：已归队确认（backed=1）的人一律算在位 → 这类记录不参与「不在位」判定
+        //：已归队确认（backed=1）的人一律算在位 → 这类记录不参与「不在位」判定
         java.util.Set<Long> absentIds = new java.util.HashSet<>();
         for (PersonStatus s : repo.findAllByOrderByFillTimeDescIdDesc()) {
             if (!visibleTo(u, s) || s.isBacked() || !PersonStatus.ABSENT.equals(categoryOf(s))) {
@@ -473,7 +473,7 @@ public class PersonStatusService {
     // ==================== 导出 ====================
 
     /**
-     * 导出 .xlsx：表头**固定**为 的 10 列，在末尾追加「审核状态」「退回原因」两列
+     * 导出 .xlsx：表头**固定**为 的 10 列 在末尾追加「审核状态」「退回原因」两列
      * （导入时按列名匹配，这两列不在 {@link #HEADER_KEYS} 里 → 自动忽略，保证导出→改→再导入闭环），
      * 时间列 yyyy-MM-dd HH:mm，昨天/明天两行按 整行着色。
      */
@@ -558,7 +558,7 @@ public class PersonStatusService {
         if (orgId == null) {
             throw new BizException(BizException.BAD_REQUEST, "请指定单位（orgId）");
         }
-        // ：分队/技术组只能导入本单位；中心/管理员可导入任意单位（单位由参数指定）
+        //：分队/技术组只能导入本单位；中心/管理员可导入任意单位（单位由参数指定）
         if (u.isUnit() && (u.orgId() == null || !orgId.equals(u.orgId()))) {
             throw new BizException(BizException.FORBIDDEN, "本单位只能导入本单位的在位状态");
         }
@@ -640,7 +640,7 @@ public class PersonStatusService {
                 s.setPersonId(person.getId());
                 s.setOrgId(orgId);
                 s.setFilledBy(u.userId());
-                // ：导入也是一次提交，分队/技术组来的行进 PENDING，中心/管理员来的直接 APPROVED
+                //：导入也是一次提交，分队/技术组来的行进 PENDING，中心/管理员来的直接 APPROVED
                 applyReviewOnWrite(s, u);
             }
             String before = fingerprint(s);
@@ -708,7 +708,7 @@ public class PersonStatusService {
         return out;
     }
 
-    // ==================== 审核（，仅中心/管理员） ====================
+    // ==================== 审核 ====================
 
     /** POST /api/person-status/{id}/approve → APPROVED。 */
     @Transactional
@@ -755,14 +755,14 @@ public class PersonStatusService {
         return view(s, p, orgNameMap(), userNameMap());
     }
 
-    /** ：只有 PENDING 的记录可以审核，其余一律 409。 */
+    /**：只有 PENDING 的记录可以审核，其余一律 409。 */
     private void requirePending(PersonStatus s) {
         if (!PersonStatus.PENDING.equals(reviewStatusOf(s))) {
             throw new BizException(BizException.CONFLICT, "只有待审核的记录可以审核");
         }
     }
 
-    // ==================== 归队确认====================
+    // ==================== 归队确认 ====================
 
     /**
      * POST /api/person-status/{id}/back → 归队确认：{@code backed=1}、{@code backed_at=now}、
@@ -799,7 +799,7 @@ public class PersonStatusService {
         return view(s, p, orgNameMap(), userNameMap());
     }
 
-    // ==================== 撤销归队====================
+    // ==================== 撤销归队 ====================
 
     /**
      * POST /api/person-status/{id}/unback → 撤销归队确认：{@code backed=0}、{@code backed_at=null}、
@@ -835,7 +835,7 @@ public class PersonStatusService {
         return view(s, p, orgNameMap(), userNameMap());
     }
 
-    // ==================== 最近归队记录====================
+    // ==================== 最近归队记录 ====================
 
     /** 「最近归队」默认窗口：30 天。 */
     public static final int DEFAULT_BACKED_DAYS = 30;
@@ -902,7 +902,7 @@ public class PersonStatusService {
         return out;
     }
 
-    // ==================== 全年状态统计（/ ） ====================
+    // ==================== 全年状态统计 ====================
 
     /** 「未分类」人员类别桶（{@code person_type} 为空时的归宿，只影响统计分组，不落库）。 */
     private static final String PERSON_TYPE_NONE = "NONE";
@@ -921,7 +921,7 @@ public class PersonStatusService {
      *
      * <p>口径：
      * <ul>
-     *   <li>取当前账号可见（{@link #visibleTo}，）且组织范围匹配的记录；审核状态、{@code backed} 都不限</li>
+     *   <li>取当前账号可见且组织范围匹配的记录；审核状态、{@code backed} 都不限</li>
      *   <li>只统计与当年**有交集**的记录：交集天数 =
      *       {@code min(归队时间 or 今天, 当年12-31) - max(离队时间, 当年1-1) + 1}（按日期），&lt;= 0 不计</li>
      *   <li>跨年按交集分别计入各年（12-28 离队、次年 01-05 归队 → 当年 4 天、次年 5 天）</li>
@@ -1327,13 +1327,13 @@ public class PersonStatusService {
 
     // ==================== 内部工具 ====================
 
-    /** 写权限：必须是 DEPT 且绑定了单位（中心/管理员/访客一律 403，契约 / -1）。 */
+    /** 写权限：必须是 DEPT 且绑定了单位。 */
     private AuthContext.CurrentUser requireUnitWriter() {
         AuthContext.CurrentUser u = AuthContext.require();
         if (u.isVisitor()) {
             throw new BizException(BizException.FORBIDDEN, AuthContext.GUEST_READONLY);
         }
-        // ：中心与管理員也可代任意单位录入/导入（原先是只读）
+        //：中心与管理員也可代任意单位录入/导入（原先是只读）
         boolean canWrite = u.isUnit() || u.isCamp() || u.isAdmin();
         if (!canWrite) {
             throw new BizException(BizException.FORBIDDEN, "无权填写人员在位状态");
@@ -1370,13 +1370,13 @@ public class PersonStatusService {
     }
 
     /**
-     * 可见性（覆盖 ）：**各级只看自己**，与审核状态无关。
+     * 可见性：**各级只看自己**，与审核状态无关。
      * <ul>
      *   <li>HQ / ADMIN / 中心级访客 → 全部单位</li>
      *   <li>DEPT / 部门级访客 → 只有 {@code 记录.org_id == 账号.org_id}，别单位记录无论审核状态一律不可见</li>
      * </ul>
      * 「已通过所有人可见」已作废：审核通过的意义变为「中心能看到、并计入在位率」。
-     * 中心级访客与 HQ 同口径（{@link ScopeService#isCampLevel}，与 读范围一致）。
+     * 中心级访客与 HQ 同口径。
      */
     public boolean visibleTo(AuthContext.CurrentUser u, PersonStatus s) {
         if (u == null) {
@@ -1422,7 +1422,7 @@ public class PersonStatusService {
                 "reviewStatus 非法：" + v + "，只能是 PENDING / APPROVED / REJECTED");
     }
 
-    /** ：归队状态筛选 —— {@code "0"}(默认,在队) / {@code "1"}(已归队) / {@code null}(全部)。 */
+    /**：归队状态筛选 —— {@code "0"}(默认,在队) / {@code "1"}(已归队) / {@code null}(全部)。 */
     private String parseBackedOrNull(String text) {
         if (text == null) {
             return "0";
@@ -1509,7 +1509,7 @@ public class PersonStatusService {
         if (Boolean.TRUE.equals(p.getDeleted())) {
             throw new BizException(BizException.BAD_REQUEST, "该人员已从名册删除，不能再填报");
         }
-        // ：分队/技术组只能选本单位人员；中心/管理员不受限（单位由所选人员决定）
+        //：分队/技术组只能选本单位人员；中心/管理员不受限（单位由所选人员决定）
         if (u.isUnit() && (u.orgId() == null || !u.orgId().equals(p.getOrgId()))) {
             throw new BizException(BizException.FORBIDDEN, "本单位只能填写本单位人员的在位状态");
         }
@@ -1574,7 +1574,7 @@ public class PersonStatusService {
         }
     }
 
-    /** 时间解析：支持 yyyy-MM-dd HH:mm(:ss) / ISO / yyyy-MM-dd（补 00:00，）。 */
+    /** 时间解析：支持 yyyy-MM-dd HH:mm(:ss) / ISO / yyyy-MM-dd。 */
     private LocalDateTime parseTime(String text, String label) {
         String v = text == null ? "" : text.trim();
         if (v.isEmpty()) {
@@ -1675,11 +1675,11 @@ public class PersonStatusService {
     }
 
     /**
-     * 整行配色（，覆盖 ）：{@code return_time} 的**日期 = 今天 → RED（今日归队）**、
+     * 整行配色：{@code return_time} 的**日期 = 今天 → RED（今日归队）**、
      * {@code leave_time} 的**日期 = 明天 → YELLOW（明日离队）**，两者都命中时 **RED 优先**，其它 null。
-     * 时间部分不参与比较（只比日期）。：人员列表复用同一套口径。
+     * 时间部分不参与比较（只比日期）。§39：人员列表复用同一套口径。
      *
-     * <p>补充：**已归队确认（{@code backed=1}）的历史记录一律 null**——不再按日期显示红/黄，
+     * <p>§45 补充：**已归队确认（{@code backed=1}）的历史记录一律 null**——不再按日期显示红/黄，
      * 免得翻历史时旧记录被误标成「今日归队 / 明日离队」。
      */
     public String rowColorOf(PersonStatus s) {

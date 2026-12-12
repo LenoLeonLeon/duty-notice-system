@@ -13,7 +13,7 @@
         </div>
       </el-card>
 
-      <!-- Tab 3：数据导出（崩溃后手，） -->
+      <!-- Tab 3：数据导出 -->
       <div v-show="activeTab === 'export'" class="tab-body">
       <el-card shadow="never" class="export-card">
         <template #header>
@@ -276,23 +276,30 @@
           日份 <span class="mono">daily-&lt;日期&gt;.sql.gz</span> 与月档 <span class="mono">monthly-&lt;月份&gt;.sql.gz</span> 每月各一份；
           手动 <span class="mono">manual-&lt;时间戳&gt;.sql.gz</span> 永久留存。删除按整月执行，不动最新快照。
         </div>
-      </el-card>
 
-      <el-card shadow="never" class="purge-card">
-        <div class="section-title">清理旧通知</div>
-        <div class="criteria">
-          <div>删除口径（契约 13.1）：满足以下条件的通知会被<b>永久删除</b>，并级联删除其时间节点与接收单位状态。</div>
-          <ul>
-            <li>通知已<b>整条完成</b>（complete=1）；</li>
-            <li>且<b>最晚时间节点</b>的 node_time &lt; 所选日期 23:59:59（无节点的通知用 created_at 判断）；</li>
-            <li>未完成的通知<b>不会</b>被删除（不在候选集，也不阻断本次清理）；</li>
-            <li>删除前系统会<b>强制先做一份年度快照备份</b>，备份失败则整体失败、一条都不删。</li>
-          </ul>
-        </div>
-        <div class="purge-form">
-          <span class="label">删除该日期之前的已完成通知：</span>
-          <el-date-picker v-model="beforeDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" :clearable="false" />
-          <el-button type="danger" :disabled="!beforeDate" @click="openPurge">开始清理</el-button>
+        <!-- 5) 清理旧通知：与备份同属「备份与清理」，并入本卡片，不再单开一张 -->
+        <div class="purge-strip" data-testid="purge-strip">
+          <div class="purge-head">
+            <span class="purge-title">清理旧通知</span>
+            <el-tooltip placement="top" :show-after="120">
+              <template #content>
+                <div class="purge-tip">
+                  <div>满足以下条件的通知会被永久删除，并级联删除时间节点与接收单位状态：</div>
+                  <div>· 通知已整条完成（complete=1）；</div>
+                  <div>· 且最晚时间节点的 node_time &lt; 所选日期 23:59:59（无节点的用 created_at）；</div>
+                  <div>· 未完成的通知不会被删除，也不阻断本次清理；</div>
+                  <div>· 删除前强制先做一份年度快照备份，备份失败则整体失败、一条都不删。</div>
+                </div>
+              </template>
+              <span class="purge-help">删除口径 ⓘ</span>
+            </el-tooltip>
+          </div>
+          <div class="purge-form">
+            <span class="label">删除该日期之前的已完成通知：</span>
+            <el-date-picker v-model="beforeDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" :clearable="false" />
+            <el-button type="danger" :disabled="!beforeDate" @click="openPurge">开始清理</el-button>
+            <span class="muted purge-safety">删除前会自动做年度快照，失败不删。</span>
+          </div>
         </div>
       </el-card>
 
@@ -646,7 +653,7 @@ async function downloadAll() {
   }
 }
 
-/** 长路径 → 只留文件名（：明细只显示文件名，不显示长路径） */
+/** 长路径 → 只留文件名 */
 function fileName(path) {
   const s = String(path || '')
   const i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\'))
@@ -920,7 +927,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* ——— 页标题 + Tab 胶囊（契约 11.2：选中为主色实底白字，未选中灰底） ——— */
+/* ——— 页标题 + Tab 胶囊 ——— */
 .tabs-card {
   margin-bottom: 16px;
 }
@@ -1052,35 +1059,55 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 
-.purge-card {
-  margin-top: 0;
-}
-
-.criteria {
-  font-size: 16px;
-  line-height: 1.8;
-  color: #4e5969;
-  background: #fafbfc;
-  border: 1px solid #eef1f5;
+/* 清理旧通知：并入主卡片的危险操作条，不单开卡片 */
+.purge-strip {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid #f3d6d3;
+  border-left: 4px solid #d93026;
   border-radius: 8px;
-  padding: 14px 18px;
+  background: #fffbfb;
 }
 
-.criteria ul {
-  margin: 8px 0 0;
-  padding-left: 24px;
+.purge-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.purge-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #a3140a;
+}
+
+.purge-help {
+  font-size: 16px;
+  color: #b25a4a;
+  border-bottom: 1px dashed #d9a79f;
+  cursor: help;
+}
+
+.purge-tip {
+  font-size: 15px;
+  line-height: 1.8;
+  max-width: 460px;
 }
 
 .purge-form {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 16px;
   flex-wrap: wrap;
 }
 
 .purge-form .label {
-  font-size: 19px;
+  font-size: 18px;
+}
+
+.purge-safety {
+  font-size: 16px;
 }
 
 .confirm-body {

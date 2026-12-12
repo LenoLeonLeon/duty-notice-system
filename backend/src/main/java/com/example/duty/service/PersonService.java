@@ -56,7 +56,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 人员信息（名册）——/ 。
+ * 人员信息（名册）— /。
  *
  * <p>权限：读 —— ADMIN / HQ / DEPT / GUEST 都可（访客只读由拦截器统一收口）；
  * 写 —— 人员增删改与导入：ADMIN / HQ / DEPT；
@@ -119,7 +119,7 @@ public class PersonService {
     /** 单位列：仅在跨单位导出时出现（否则同一份导出无法在别的单位导入） */
     private static final String ORG_LABEL = "单位";
 
-    /** 导出的特殊列 key（：与 {@code GET /api/persons/columns} 的 key 口径一致，额外支持 org/status） */
+    /** 导出的特殊列 key */
     private static final String SEQ_KEY = "seq";
     private static final String ORG_KEY = "org";
     private static final String STATUS_KEY = "status";
@@ -128,7 +128,7 @@ public class PersonService {
     private static final Set<String> ID_CARD_HEADERS =
             Set.of("证件号", "证件号码", "身份证号", "身份证号码");
 
-    /** 导入时兼容的「人员类别」表头写法*/
+    /** 导入时兼容的「人员类别」表头写法 */
     private static final List<String> PERSON_TYPE_HEADERS =
             List.of("人员类别", "人员类型", "personType");
 
@@ -382,7 +382,7 @@ public class PersonService {
         return detail(p.getId());
     }
 
-    /** 编辑人员（中心/管理员任意单位；DEPT 只能本单位，）。 */
+    /** 编辑人员。 */
     @Transactional
     public Map<String, Object> update(Long id, Map<String, Object> body) {
         AuthContext.CurrentUser u = AuthContext.require();
@@ -434,7 +434,7 @@ public class PersonService {
         AuthContext.CurrentUser u = AuthContext.require();
         Person p = personRepo.findByIdAndDeleted(id, Boolean.FALSE)
                 .orElseThrow(() -> new BizException(BizException.NOT_FOUND, "人员不存在：" + id));
-        // ：详情也不得暴露别单位人员
+        //：详情也不得暴露别单位人员
         Long scope = scopeService.readOrgId(u);
         if (scope != null && !scope.equals(p.getOrgId())) {
             throw new BizException(BizException.FORBIDDEN, "无权查看该人员");
@@ -494,7 +494,7 @@ public class PersonService {
                 for (PersonColumn c : customs) {
                     addCol(plan, heads, c.getColKey(), c.getColLabel());
                 }
-                // ：末尾追加只读的「当前状态」列（导入时忽略它）
+                //：末尾追加只读的「当前状态」列（导入时忽略它）
                 addCol(plan, heads, STATUS_KEY, STATUS_LABEL);
             } else {
                 Map<String, String> customLabels = new HashMap<>();
@@ -658,7 +658,7 @@ public class PersonService {
                     }
                     rowOrg = found;
                 }
-                // ：非中心级只能维护本单位 —— 行内「单位」列若指向别单位，**整行跳过并报错**。
+                //：非中心级只能维护本单位 —— 行内「单位」列若指向别单位，**整行跳过并报错**。
                 // （不能静默改成自己单位：那会把中心导出的文件里别单位的行塞进本单位，还可能撞出重复证件号）
                 if (!u.isCamp()) {
                     if (!defaultOrg.equals(rowOrg)) {
@@ -1059,7 +1059,7 @@ public class PersonService {
         if (v != null) {
             p.setPosition(v);
         }
-        // ：手工传了值就以传入值为准（不覆盖成推断值）；传空 = 显式改成未分类
+        //：手工传了值就以传入值为准（不覆盖成推断值）；传空 = 显式改成未分类
         if (hasPersonTypeKey(body)) {
             p.setPersonType(PersonTypes.parse(Json.str(body, "personType", "person_type", "人员类别")));
         }
@@ -1178,7 +1178,7 @@ public class PersonService {
     }
 
     /**
-     * ：批量取每个人员的最新一条在位状态（按 fill_time 倒序取首条）；未审核记录按可见性过滤。
+     * ：批量取每个人员的最新一条在位状态（按 fill_time 倒序取首条）；§41.2 未审核记录按可见性过滤。
      * ：只取 {@code backed=0}（未归队）的最新一条——已归队确认的记录不再作为「当前状态」，
      * 该人因此回到「在位、无在外记录」（前端显示 —）。
      */
@@ -1197,7 +1197,7 @@ public class PersonService {
         return out;
     }
 
-    /** ：把在位状态压成前端要用的结构；无记录返回 null。 */
+    /**：把在位状态压成前端要用的结构；无记录返回 null。 */
     private Map<String, Object> statusView(PersonStatus st) {
         if (st == null) {
             return null;
@@ -1270,14 +1270,14 @@ public class PersonService {
         m.put("remark", p.getRemark());
         m.put("sortNo", p.getSortNo());
         m.put("extras", extraMap(extras));
-        // ：人员列表同步显示该人最新一条在位状态（只读，改动仍走人员在位状态模块）
+        //：人员列表同步显示该人最新一条在位状态（只读，改动仍走人员在位状态模块）
         m.put("status", statusView(status));
         m.put("createdAt", DateParser.format(p.getCreatedAt()));
         m.put("updatedAt", DateParser.format(p.getUpdatedAt()));
         return m;
     }
 
-    /** 导出列名 → 固定列 key 反查（的 columns 参数用 key，表头用 label）。 */
+    /** 导出列名 → 固定列 key 反查。 */
     private static String fixedLabel(String key) {
         for (FixedColumn c : FIXED_COLUMNS) {
             if (c.key().equals(key)) {
@@ -1287,7 +1287,7 @@ public class PersonService {
         return key;
     }
 
-    /** 按 key 索引的固定列取值（自定义列顺序导出时按 key 取值）。 */
+    /** 按 key 索引的固定列取值。 */
     private static Map<String, String> fixedValueMap(Person p) {
         List<String> vals = fixedValues(p);
         Map<String, String> m = new LinkedHashMap<>();

@@ -86,6 +86,32 @@ public class NotepadService {
             throw new BizException(BizException.BAD_REQUEST, "记事本为空");
         }
         String name = "记事本-" + LocalDate.now().format(FILE_DATE) + ".txt";
-        return new ExportFile(content.getBytes(StandardCharsets.UTF_8), name);
+        // 记事本改存 HTML（加粗 / 底色 / 分割线），导出前转回纯文本
+        return new ExportFile(htmlToText(content).getBytes(StandardCharsets.UTF_8), name);
+    }
+    /**
+     * 极简 HTML→纯文本：只处理本系统记事本编辑器会产生的标签。
+     * <p>&lt;br&gt; 与块级结束标签转成换行，&lt;hr&gt; 转成一条分隔线，其余标签剥离，
+     * 常见实体还原。这样「导出 txt」拿到的仍是可读纯文本，不会出现 HTML 源码。
+     */
+    static String htmlToText(String html) {
+        if (html == null) {
+            return "";
+        }
+        if (html.indexOf('<') < 0) {
+            return html;
+        }
+        String s = html;
+        s = s.replaceAll("(?i)<br\\s*/?>", "\n");
+        s = s.replaceAll("(?i)<hr\\s*/?>", "\n----------\n");
+        s = s.replaceAll("(?i)</(div|p|li|h[1-6]|tr)>", "\n");
+        s = s.replaceAll("<[^>]*>", "");
+        s = s.replace("&nbsp;", " ")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&amp;", "&");
+        return s.replaceAll("\n{3,}", "\n\n").trim();
     }
 }

@@ -14,6 +14,6 @@ public interface NoticeAnnotationRepository extends JpaRepository<NoticeAnnotati
     /** 一个账号对一条通知只有一条批示（唯一约束），再写覆盖这一条 */
     Optional<NoticeAnnotation> findByNoticeIdAndUserId(Long noticeId, Long userId);
 
-    /** 通知被删除/清理时级联清批示（与 NoticeRemarkRepository 同名同写法，无孤儿行） */
+    /** 通知被删除/清理时级联清批示 */
     void deleteByNoticeId(Long noticeId);
 }

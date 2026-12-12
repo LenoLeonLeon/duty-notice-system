@@ -7,7 +7,7 @@
       aria-orientation="vertical"
       title="拖动调整宽度（双击恢复 300px）"
       data-testid="notepad-resize"
-      @mousedown="onResizeStart"
+      @pointerdown="onResizeStart"
       @dblclick="resetWidth"
     ></div>
     <div class="np-head">
@@ -26,13 +26,13 @@
       </button>
       <button class="np-toggle" type="button" title="收起记事本" @click="collapse">›</button>
     </div>
-    <textarea
-      ref="taRef"
+    <!--：记事本改用富文本编辑器（加粗 / 底色 / 分割线 / 清除格式），数据仍走同一个 content -->
+    <NotepadEditor
+      ref="edRef"
       v-model="content"
-      class="np-area"
-      spellcheck="false"
+      class="np-editor-host"
       placeholder="随手记点什么…（打字自动保存，不用点保存）"
-      @input="onInput"
+      @update:model-value="onInput"
       @blur="onBlur"
     />
     <div v-if="errorText" class="np-error">{{ errorText }}</div>
@@ -54,6 +54,7 @@ import { filenameFromDisposition, saveBlob, envelopeFromBlob } from '../utils/do
 import { useNoticeListStore } from '../stores/noticeList.js'
 import { useNotepadStore } from '../stores/notepad.js'
 import { useAuthStore } from '../stores/auth.js'
+import NotepadEditor from './NotepadEditor.vue'
 
 /* ————— 记事本宽度：可拖动，按账号记 localStorage ————— */
 const auth = useAuthStore()
@@ -100,8 +101,17 @@ function onResizeStart(e) {
   dragging.value = true
   dragStartX = e.clientX
   dragStartWidth = width.value
-  window.addEventListener('mousemove', onResizeMove)
-  window.addEventListener('mouseup', onResizeEnd)
+  // 用 pointer 事件 + 指针捕获：鼠标在面板外、甚至窗口外松开也能收到 pointerup，
+  // 否则 body 上的 col-resize 光标会一直挂着，看上去像「鼠标不见了」
+  try {
+    if (e.pointerId != null) e.currentTarget.setPointerCapture(e.pointerId)
+  } catch (err) {
+    /* 不支持指针捕获就退回 window 监听 */
+  }
+  window.addEventListener('pointermove', onResizeMove)
+  window.addEventListener('pointerup', onResizeEnd)
+  window.addEventListener('pointercancel', onResizeEnd)
+  window.addEventListener('blur', onResizeEnd)
   document.body.style.userSelect = 'none'
   document.body.style.cursor = 'col-resize'
 }
@@ -113,12 +123,14 @@ function onResizeMove(e) {
 }
 
 function onResizeEnd() {
-  if (!dragging.value) return
-  dragging.value = false
-  window.removeEventListener('mousemove', onResizeMove)
-  window.removeEventListener('mouseup', onResizeEnd)
+  window.removeEventListener('pointermove', onResizeMove)
+  window.removeEventListener('pointerup', onResizeEnd)
+  window.removeEventListener('pointercancel', onResizeEnd)
+  window.removeEventListener('blur', onResizeEnd)
   document.body.style.userSelect = ''
   document.body.style.cursor = ''
+  if (!dragging.value) return
+  dragging.value = false
   persistWidth()
 }
 
@@ -156,7 +168,7 @@ const open = computed({
   set: (v) => listStore.setNotepadOpen(!!v)
 })
 
-const taRef = ref(null)
+const edRef = ref(null)
 /**
  * 正文与「已保存内容」都放进 notepad store ——
  * 事项记录页顶部的记事本区与本浮窗共用同一份数据，改一处另一处同步。
@@ -170,10 +182,18 @@ const status = ref('idle') // idle | saving | saved | error
 const savedClock = ref('')
 const errorText = ref('')
 
-/** 导出中：按钮 loading，防连点（契约 32.2） */
+/** 导出中：按钮 loading，防连点 */
 const exporting = ref(false)
 /** 空记事本 → 导出按钮禁用并提示「记事本为空」 */
-const hasContent = computed(() => content.value.trim().length > 0)
+/**：内容可能是 HTML，判断「有没有字」要去掉标签再判 */
+function plainOf(html) {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(div|p|li)>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+}
+const hasContent = computed(() => plainOf(content.value).trim().length > 0)
 
 /** 最近一次成功保存到服务端的文本（放在 store 里，与事项记录页共用一个口径） */
 let debounceTimer = null
@@ -206,11 +226,11 @@ function clockOf(updatedAt) {
 
 function expand() {
   open.value = true
-  // 等面板渲染出来再聚焦；定时器记在 focusTimer 上，卸载时一并清掉（契约 32.1）
+  // 等面板渲染出来再聚焦；定时器记在 focusTimer 上，卸载时一并清掉
   if (focusTimer) clearTimeout(focusTimer)
   focusTimer = setTimeout(() => {
     focusTimer = null
-    if (taRef.value) taRef.value.focus()
+    if (edRef.value) edRef.value.focus()
   }, 30)
 }
 
@@ -378,8 +398,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload)
   window.removeEventListener('resize', onWinResize)
-  window.removeEventListener('mousemove', onResizeMove)
-  window.removeEventListener('mouseup', onResizeEnd)
+  window.removeEventListener('pointermove', onResizeMove)
+  window.removeEventListener('pointerup', onResizeEnd)
   document.body.style.userSelect = ''
   document.body.style.cursor = ''
   // 离开列表页（进详情/录入）前把没落盘的内容补存，但别丢用户输入
@@ -394,6 +414,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .notepad {
+  cursor: default;
   position: sticky;
   top: 80px;
   flex: 0 0 auto;
@@ -516,6 +537,13 @@ onBeforeUnmount(() => {
 }
 
 /* textarea 撑满可用高度，18px / 行高 1.7，不截断内容 */
+/*：编辑器铺满原来的 textarea 位置 */
+.np-editor-host {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .np-area {
   flex: 1 1 auto;
   min-height: 0;

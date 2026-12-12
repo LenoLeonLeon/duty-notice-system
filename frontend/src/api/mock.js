@@ -51,7 +51,7 @@ const STATUS_TEXT = { UNVIEWED: '未查看', VIEWED: '已查看', ACCEPTED: '已
 let nextNoticeId = 100
 let nextNodeId = 500
 let nextPlanId = 20
-// 周计划行的自增 id：预置行已占用 201~212，从 300 起避免新行与预置行撞 id（套模板插行同样走这里）
+// 周计划行的自增 id：预置行已占用 201~212，从 300 起避免新行与预置行撞 id
 let nextItemId = 300
 
 // ——— 备注 / 置顶 / 提醒 / 公差勤务 / 排班表（mock 侧状态，仅内存） ———
@@ -316,7 +316,7 @@ function mkNotice(o) {
 }
 
 const NOTICES = [
-  // 验收用：三个节点 —— +2 天（红）、-2 天已过期（红）、+5 天（不红）
+  // 第 31.1 节验收用：三个节点 —— +2 天（红）、-2 天已过期（红）、+5 天（不红）
   mkNotice({
     title: '[v31] 标红判定验证（+2 / -2 过期 / +5）',
     content: '本条仅供 31.1 标红规则验收：+2 天与已过期 -2 天必须标红，+5 天不得标红。',
@@ -415,17 +415,17 @@ NOTICES.forEach(recalc)
 
 // ——— 访客批示（notice_annotation）——mock 侧状态，仅内存 ———
 // noticeId → { userId: {content, level, createdAt, updatedAt} }
-// level 与后端一致**写入时快照**，展示时不按组织名现算（组织改名后级别会漂移，见 ）。
+// level 与后端一致**写入时快照**，展示时不按组织名现算。
 const ANNOTATIONS = new Map()
 
 /**
  * 演示预置：给前 2 条通知各预置中心级（level=HQ）、部门级（一部）、
  * 技术组三条批注，用于验证「按级别分组」与「仅同单位可见」；其余通知不预置（验证空态/不占位）。
- * notice.note 不是这里的一行：它由 annotationViews 合成（isNote: true），见 。
+ * notice.note 不是这里的一行：它由 annotationViews 合成（isNote: true），见。
  * level / orgId 都是写入时快照，展示时不按组织名现算。
  */
 function seedAnnotations() {
-  // 只给前 2 条预置批注：其余通知保持「无批注」，用于验证 「无批注不占位」与详情页空态
+  // 只给前 2 条预置批注：其余通知保持「无批注」，用于验证「无批注不占位」与详情页空态
   NOTICES.slice(0, 2).forEach((n) => {
     ANNOTATIONS.set(n.id, {
       2: {
@@ -456,7 +456,7 @@ function seedAnnotations() {
 seedAnnotations()
 
 /**
- * 批注级别快照（：中心→HQ，名含「技术组」→TECH，其余→DEPT；与 stores/auth.js 的 visitorLevelOf 同口径）。
+ * 批注级别快照。
  * 领导（GUEST）按归属单位取级别：中心属领导写出的即 level=HQ 的中心级批注。
  */
 function levelOfUser(user) {
@@ -469,8 +469,8 @@ const LEVEL_TEXT = { HQ: '中心级', DEPT: '部门级', TECH: '技术组' }
 
 /**
  * 批注视图：{userId,orgId,orgName,displayName,level,levelText,content,createdAt,updatedAt}
- * 可见性按 ：中心级批注（note 与 level=HQ 的 annotation）所有账号可见；
- * 部门 / 技术组批注仅同单位（orgId 相等）可见，中心级账号与不相干单位都看不到。
+ * 可见性按：中心级批注（note 与 level=HQ 的 annotation）所有账号可见；
+ * 起批注全员可见，不再按单位过滤。
  * notice.note **合成**为其中第一条（isNote: true），不再由前端单独渲染。
  */
 function annotationViews(n) {
@@ -501,7 +501,7 @@ function annotationViews(n) {
         updatedAt: row.updatedAt
       }
     })
-  // ：note 合成为第一条普通批注（作者＝录入人、级别随录入人、时间＝通知 createdAt）
+  //：note 合成为第一条普通批注（作者＝录入人、级别随录入人、时间＝通知 createdAt）
   const noteText = String(notice.note == null ? '' : notice.note).trim()
   const noteRow = noteText
     ? [
@@ -519,18 +519,15 @@ function annotationViews(n) {
         }
       ]
     : []
-  // 的可见性：中心级批注（含 level=HQ 的 annotation）所有账号可见；部门 / 技术组批注仅同单位可见。
-  // 口径：level=HQ 的行照常下发（中心级领导写的就是这种，归入中心级组），不再按早期 的排除口径。
-  return [...noteRow, ...rows].filter(
-    (a) => a.level === 'HQ' || (myOrgId !== null && String(a.orgId) === String(myOrgId))
-  )
+  // 起批注对全部账号可见：不再按级别/单位过滤。
+  return [...noteRow, ...rows]
 }
 
 /**
  * 批注写入：
  *   ADMIN / HQ → 更新 notice.note（空内容＝清空）；
  *   DEPT / GUEST → 自己那条 annotation（空内容＝删除自己那条；level / orgId 写入时快照）。
- * 旧 `/remark` 路由也转调这里（「旧接口保留，内部转调同一逻辑」）。
+ * 旧 `/remark` 路由也转调这里。
  */
 function writeAnnotation(n, text) {
   const me = currentUser() || {}
@@ -574,7 +571,7 @@ function seedUrges() {
 }
 seedUrges()
 
-/** 催办视图（字段固定）：按 createdAt 倒序；content 可为空字符串 */
+/** 催办视图：按 createdAt 倒序；content 可为空字符串 */
 function urgeViews(noticeId) {
   const list = URGES.get(noticeId) || []
   return list
@@ -617,7 +614,7 @@ function detailView(n) {
   // 第 55.5 / 55.4 / 57.1 节：批注＝该查看者可见的 annotation 行（含 level=HQ）；
   // note 已由 annotationViews 合成为其中一条（isNote: true），前端只渲染 annotations
   item.annotations = annotationViews(n)
-  // 催办记录只在详情返回（列表只要 urgeCount / lastUrgedAt）
+  // 催办记录只在详情返回
   item.urges = urgeViews(n.id)
   return item
 }
@@ -655,7 +652,7 @@ function listItem(n, seq, full) {
     // 列表每行的可见催办条数与最近一次催办时间（0 / null 也返回）
     urgeCount: urgeStat(n.id).count,
     lastUrgedAt: urgeStat(n.id).lastUrgedAt,
-    // 列表每行带该行可见的批注（含 level=HQ，按 过滤）；
+    // 列表每行带该行可见的批注；
     // remarks 保留但恒为空数组（兼容旧前端）
     annotations: annotationViews(n),
     remarks: [],
@@ -767,9 +764,9 @@ function backupStatusView() {
   }
 }
 
-// ——— 通知态势（访客专属，统计口径照抄 ，字段名照抄 ） ———
+// ——— 通知态势 ———
 const DASH_STATUS = ['UNVIEWED', 'VIEWED', 'ACCEPTED', 'DONE']
-/** 每个下钻分组最多 20 条明细，超出部分由 more 表示*/
+/** 每个下钻分组最多 20 条明细，超出部分由 more 表示 */
 const DASH_ITEM_CAP = 20
 
 /** 比率：分母为 0 一律 0（空范围 / 空分组都不产生 NaN） */
@@ -809,9 +806,9 @@ function dashDaysLeft(nodeTime) {
 }
 
 /**
- * GET /api/notices/dashboard（仅 GUEST；范围沿用 ScopeService.readOrgId 口径）
+ * GET /api/notices/dashboard
  * 范围：中心级访客=全部通知；部门级/技术组访客=接收单位含本单位。
- * 说明：要求「每单位四段色堆叠」，而 的 byUnit 只有 notices/done，
+ * 说明：§53.4 要求「每单位四段色堆叠」，而 的 byUnit 只有 notices/done，
  * 因此这里额外下发 byUnit[].statuses（每单位四状态计数），前端缺该字段时退化为两段。
  */
 function mockDashboard() {
@@ -820,8 +817,8 @@ function mockDashboard() {
     return { status: 403, payload: { code: 403, message: '通知态势仅领导可用', data: null } }
   }
   const orgName = String(user.orgName || '')
-  const campLevel = orgName.includes('中心')
-  // ：中心级=全部通知；部门级/技术组=接收单位含本单位。
+  const campLevel = !orgName.includes('技术组') && orgName.includes('中心')
+  //：中心级=全部通知；部门级/技术组=接收单位含本单位。
   // 范围只决定「哪些通知」进来，byStatus / byUnit 一律用该通知的全部接收行（与后端 loadRows 同口径）。
   const scoped = NOTICES.filter((n) => campLevel || n.units.some((u) => u.orgId === user.orgId))
 
@@ -1291,7 +1288,7 @@ function handle(method, path, query, body) {
       return { status: 200, payload: { code: 0, message: 'ok', data: { remarks: [] } } }
     }
 
-    // ——— 第 25.4 / 25.5 节：置顶、提醒（按账号） ———
+    // —— 第 25.4 / 25.5 节：置顶、提醒（按账号） ———
     if (tail === '/pin' && (method === 'post' || method === 'delete')) {
       if (method === 'post') PINS.add(pinKey(id))
       else PINS.delete(pinKey(id))
@@ -1603,7 +1600,7 @@ function handle(method, path, query, body) {
       ROUTINE_TASKS.push(t)
       return { status: 200, payload: { code: 0, message: 'ok', data: routineView(t) } }
     }
-    // ：完成本周期 —— 写 lastDoneAt/nextFrom、done 保持 0、追加一条完成记录
+    //：完成本周期 —— 写 lastDoneAt/nextFrom、done 保持 0、追加一条完成记录
     if (doneMatch && method === 'post') {
       const t = ROUTINE_TASKS.find((x) => x.id === +doneMatch[1])
       if (!t) return { status: 200, payload: { code: 404, message: '该条不存在', data: null } }
@@ -1626,7 +1623,7 @@ function handle(method, path, query, body) {
       })
       return { status: 200, payload: { code: 0, message: 'ok', data: routineView(t) } }
     }
-    // ：停用 / 启用
+    //：停用 / 启用
     if ((disableMatch || enableMatch) && method === 'post') {
       const id = +(disableMatch ? disableMatch[1] : enableMatch[1])
       const t = ROUTINE_TASKS.find((x) => x.id === id)
@@ -1634,7 +1631,7 @@ function handle(method, path, query, body) {
       t.enabled = !!enableMatch
       return { status: 200, payload: { code: 0, message: 'ok', data: routineView(t) } }
     }
-    // ：最近完成记录（默认 5 条，doneAt 倒序）
+    //：最近完成记录（默认 5 条，doneAt 倒序）
     if (logsMatch && method === 'get') {
       const id = +logsMatch[1]
       const t = ROUTINE_TASKS.find((x) => x.id === id)
@@ -1798,7 +1795,7 @@ function todayStr() {
   return `${d.getFullYear()}-${PAD(d.getMonth() + 1)}-${PAD(d.getDate())}`
 }
 
-/** 'yyyy-MM-dd HH:mm:ss'（契约 的 lastDoneAt / 完成记录 doneAt 口径） */
+/** 'yyyy-MM-dd HH:mm:ss' */
 function nowStr() {
   const d = new Date()
   return `${todayStr()} ${PAD(d.getHours())}:${PAD(d.getMinutes())}:${PAD(d.getSeconds())}`
@@ -1885,7 +1882,7 @@ function routineResolve(t) {
 
 const ROUTINE_LEAD = { DAILY: 0, WEEKLY: 1, MONTHLY: 3, QUARTERLY: 7, HALFYEARLY: 7, YEARLY: 7 }
 
-/** 契约 /的列表视图（字段名与后端 RoutineTaskService.view 对齐） */
+/** 契约 §49.2/§49.3 的列表视图（字段名与后端 RoutineTaskService.view 对齐） */
 function routineView(t) {
   const cycle = String(t.cycle || 'DAILY').toUpperCase()
   const rule = t.dueRule ? String(t.dueRule).toUpperCase() : ''

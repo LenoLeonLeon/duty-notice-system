@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>值班通知系统</title>
+    <!-- §73：深浅色。放在这里先执行一次，避免刷新时先白后黑闪一下 -->
+    <script>
+      try {
+        if (localStorage.getItem('duty_theme') === 'dark') {
+          document.documentElement.classList.add('dark')
+          document.documentElement.style.colorScheme = 'dark'
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

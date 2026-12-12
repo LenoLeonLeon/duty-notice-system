@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 public class AuthInterceptor implements HandlerInterceptor {
 
     /**
-     * 领导（GUEST）可写的通知接口，/ 共两条，全部是
+     * 领导（GUEST）可写的通知接口 / 共两条，全部是
      * **方法 + 精确路径**匹配，预编译正则精确匹配，不放宽成任意后缀，
      * 其它任何 {@code /api/notices/**} 写请求继续 403：
      * <pre>

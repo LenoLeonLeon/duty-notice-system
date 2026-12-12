@@ -38,7 +38,7 @@ export const RULE_OPTIONS = {
   ]
 }
 
-/** 规则 → 列表「约定时间」列的文案（契约 例：每周三 / 每月月底 / 每年年初）；
+/** 规则 → 列表「约定时间」列的文案；
  *  文案与后端 RoutineTaskService.RULE_TEXT 逐字一致，后端没给 dueRuleText 时才用这里 */
 export const RULE_TEXT = {
   W1: '每周一',
@@ -208,7 +208,7 @@ export function resolvedDateOf(row) {
 }
 
 /**
- * 提交 payload（契约 / ）：
+ * 提交 payload：
  *   DAILY  → period + dueDate + dueTime（保留日历，后端 due_date 仍必填）
  *   其它   → dueRule + dueTime（时分），不再传 dueDate —— 具体日期由后端按规则解析
  */

@@ -56,33 +56,118 @@
               </div>
             </section>
 
-            <!-- ② 完成度环形图（纯 SVG：circle + stroke-dasharray，两段＝完成 / 在办） -->
-            <section class="block">
-              <div class="section-title">整条完成度</div>
-              <div class="ring-wrap">
-                <svg class="ring" viewBox="0 0 200 200" role="img" :aria-label="`整条完成率 ${pct(totals.completeRate)}`">
-                  <g transform="rotate(-90 100 100)">
-                    <circle cx="100" cy="100" :r="RING_R" fill="none" stroke="#e3eaf2" :stroke-width="RING_W" />
-                    <circle
-                      cx="100"
-                      cy="100"
-                      :r="RING_R"
-                      fill="none"
-                      stroke="#1a7f45"
-                      :stroke-width="RING_W"
-                      :stroke-dasharray="ringDash"
-                      stroke-linecap="butt"
-                    />
-                  </g>
-                  <text x="100" y="98" text-anchor="middle" class="ring-pct">{{ pct(totals.completeRate) }}</text>
-                  <text x="100" y="126" text-anchor="middle" class="ring-sub">
-                    {{ totals.complete }} / {{ totals.notices }}
-                  </text>
-                </svg>
-                <div class="ring-legend">
-                  <div class="lg"><i class="dot dot-done"></i>已完成 <b>{{ totals.complete }}</b> 条</div>
-                  <div class="lg"><i class="dot dot-open"></i>在办 <b>{{ totals.open }}</b> 条</div>
-                  <div class="lg"><i class="dot dot-over"></i>其中逾期 <b>{{ totals.overdue }}</b> 条</div>
+            <!-- ①-2 补充指标：接收任务口径 + 单位平均完成度（比单看通知数更能反映落地情况） -->
+            <section class="stats stats-sub" data-testid="dashboard-substats">
+              <div class="stat slim">
+                <div class="stat-label">参与单位</div>
+                <div class="stat-value">{{ unitCount }}</div>
+                <div class="stat-sub">有接收任务的下级单位</div>
+              </div>
+              <div class="stat slim">
+                <div class="stat-label">接收任务</div>
+                <div class="stat-value">{{ recvTotal }}</div>
+                <div class="stat-sub">通知 × 单位</div>
+              </div>
+              <div class="stat slim">
+                <div class="stat-label">已完成接收</div>
+                <div class="stat-value">{{ recvDone }}</div>
+                <div class="stat-sub">{{ pct(rate(recvDone, recvTotal)) }} 已签收完成</div>
+              </div>
+              <div class="stat slim">
+                <div class="stat-label">单位平均完成度</div>
+                <div class="stat-value" :class="{ danger: avgUnitRate < 0.5 }">{{ pct(avgUnitRate) }}</div>
+                <div class="stat-sub">各单位完成率的平均值</div>
+              </div>
+            </section>
+
+            <!-- ② 统一图表区：所有环形/饼图并排放在一张卡片里，方便一眼对比 -->
+            <section class="block charts-block">
+              <div class="section-title">整体态势图表</div>
+              <div class="charts">
+                <!-- ②-1 整条完成度 -->
+                <div class="chart-item">
+                  <div class="chart-cap">整条完成度</div>
+                  <svg class="ring" viewBox="0 0 200 200" role="img" :aria-label="`整条完成率 ${pct(totals.completeRate)}`">
+                    <g transform="rotate(-90 100 100)">
+                      <circle cx="100" cy="100" :r="RING_R" fill="none" stroke="#e3eaf2" :stroke-width="RING_W" />
+                      <circle
+                        cx="100"
+                        cy="100"
+                        :r="RING_R"
+                        fill="none"
+                        stroke="#1a7f45"
+                        :stroke-width="RING_W"
+                        :stroke-dasharray="ringDash"
+                        stroke-linecap="butt"
+                      />
+                    </g>
+                    <text x="100" y="98" text-anchor="middle" class="ring-pct">{{ pct(totals.completeRate) }}</text>
+                    <text x="100" y="126" text-anchor="middle" class="ring-sub">
+                      {{ totals.complete }} / {{ totals.notices }}
+                    </text>
+                  </svg>
+                  <div class="chart-legend">
+                    <span class="lg"><i class="dot dot-done"></i>已完成 <b>{{ totals.complete }}</b></span>
+                    <span class="lg"><i class="dot dot-open"></i>在办 <b>{{ totals.open }}</b></span>
+                    <span class="lg"><i class="dot dot-over"></i>逾期 <b>{{ totals.overdue }}</b></span>
+                  </div>
+                </div>
+
+                <!-- ②-2 签收状态分布（四段环形饼） -->
+                <div class="chart-item" data-testid="chart-status">
+                  <div class="chart-cap">签收状态分布</div>
+                  <svg class="ring" viewBox="0 0 200 200" role="img" :aria-label="`签收状态分布，共 ${statusTotal} 项`">
+                    <g transform="rotate(-90 100 100)">
+                      <circle cx="100" cy="100" :r="RING_R" fill="none" stroke="#eef1f5" :stroke-width="RING_W" />
+                      <circle
+                        v-for="s in statusPie"
+                        :key="s.status"
+                        cx="100"
+                        cy="100"
+                        :r="RING_R"
+                        fill="none"
+                        :stroke="s.color"
+                        :stroke-width="RING_W"
+                        :stroke-dasharray="s.dash"
+                        :stroke-dashoffset="s.offset"
+                        stroke-linecap="butt"
+                      />
+                    </g>
+                    <text x="100" y="98" text-anchor="middle" class="ring-pct">{{ statusTotal }}</text>
+                    <text x="100" y="126" text-anchor="middle" class="ring-sub">接收任务</text>
+                  </svg>
+                  <div class="chart-legend col">
+                    <span v-for="s in statusPie" :key="s.status" class="lg">
+                      <i class="dot" :style="{ background: s.color }"></i>{{ s.text }}
+                      <b>{{ s.count }}</b>
+                      <em>{{ pct(s.frac) }}</em>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- ②-3 / ②-4 长期、短期完成率 -->
+                <div v-for="w in workTypeRows" :key="w.workType" class="chart-item">
+                  <div class="chart-cap">{{ w.label }}完成率</div>
+                  <svg class="ring" viewBox="0 0 200 200" role="img" :aria-label="`${w.label}完成率 ${pct(w.rate)}`">
+                    <g transform="rotate(-90 100 100)">
+                      <circle cx="100" cy="100" :r="RING_R" fill="none" stroke="#e3eaf2" :stroke-width="RING_W" />
+                      <circle
+                        cx="100"
+                        cy="100"
+                        :r="RING_R"
+                        fill="none"
+                        :stroke="w.color"
+                        :stroke-width="RING_W"
+                        :stroke-dasharray="bigDash(w.rate)"
+                        stroke-linecap="butt"
+                      />
+                    </g>
+                    <text x="100" y="98" text-anchor="middle" class="ring-pct">{{ pct(w.rate) }}</text>
+                    <text x="100" y="126" text-anchor="middle" class="ring-sub">{{ w.complete }} / {{ w.notices }}</text>
+                  </svg>
+                  <div class="chart-legend">
+                    <span class="lg">{{ w.notices }} 条 <b>已完成 {{ w.complete }}</b></span>
+                  </div>
                 </div>
               </div>
             </section>
@@ -175,33 +260,6 @@
               </div>
             </section>
 
-            <!-- ⑤ 长期 / 短期对比（双小环） -->
-            <section class="block">
-              <div class="section-title">长期 / 短期对比</div>
-              <div class="wt">
-                <div v-for="w in workTypeRows" :key="w.workType" class="wt-item">
-                  <svg class="ring mini" viewBox="0 0 120 120" role="img" :aria-label="`${w.label}完成率 ${pct(w.rate)}`">
-                    <g transform="rotate(-90 60 60)">
-                      <circle cx="60" cy="60" :r="MINI_R" fill="none" stroke="#e3eaf2" :stroke-width="MINI_W" />
-                      <circle
-                        cx="60"
-                        cy="60"
-                        :r="MINI_R"
-                        fill="none"
-                        :stroke="w.color"
-                        :stroke-width="MINI_W"
-                        :stroke-dasharray="miniDash(w.rate)"
-                      />
-                    </g>
-                    <text x="60" y="58" text-anchor="middle" class="mini-pct">{{ pct(w.rate) }}</text>
-                    <text x="60" y="80" text-anchor="middle" class="mini-sub">{{ w.complete }}/{{ w.notices }}</text>
-                  </svg>
-                  <div class="wt-label">{{ w.label }}</div>
-                  <div class="wt-sub">{{ w.notices }} 条 · 已完成 {{ w.complete }} 条</div>
-                </div>
-              </div>
-            </section>
-
             <!-- ⑥ 最紧迫 TOP5（按当前有效节点时间升序：升序第一个未完成节点，全完成取最后一个） -->
             <section class="block">
               <div class="section-title">最紧迫 TOP5</div>
@@ -278,7 +336,7 @@ function clamp01(v) {
   const n = num(v)
   return n < 0 ? 0 : n > 1 ? 1 : n
 }
-/** 百分比：固定 1 位小数*/
+/** 百分比：固定 1 位小数 */
 function pct(v) {
   return `${(clamp01(v) * 100).toFixed(1)}%`
 }
@@ -286,7 +344,7 @@ function pct(v) {
 function segWidth(n, d) {
   return `${(rate(n, d) * 100).toFixed(3)}%`
 }
-/** 段太窄时不显示数字，只留 title 悬浮*/
+/** 段太窄时不显示数字，只留 title 悬浮 */
 function segWide(n, d) {
   return rate(n, d) >= 0.12
 }
@@ -297,17 +355,22 @@ const totals = computed(
 const byStatus = computed(() => data.value?.byStatus || [])
 const statusMeta = computed(() => {
   const list = byStatus.value
-  if (!Array.isArray(list) || !list.length) return STATUS_META
+  if (!Array.isArray(list) || !list.length) return STATUS_META.map((m) => ({ ...m, count: 0 }))
   // 后端顺序固定（未查看→已查看→已受理→已完成），配色按 status 查表，未知状态退化灰色
   return list.map((s) => {
     const meta = STATUS_META.find((x) => x.status === s.status)
-    return { status: s.status, text: s.text || meta?.text || s.status, color: meta?.color || COLORS.unviewed }
+    return {
+      status: s.status,
+      text: s.text || meta?.text || s.status,
+      color: meta?.color || COLORS.unviewed,
+      count: num(s.count)
+    }
   })
 })
 const byUnit = computed(() => (Array.isArray(data.value?.byUnit) ? data.value.byUnit : []))
 const byCategory = computed(() => (Array.isArray(data.value?.byCategory) ? data.value.byCategory : []))
 const urgent = computed(() => (Array.isArray(data.value?.urgent) ? data.value.urgent : []))
-/** 是否每个单位都带了四状态拆分（接口未提供时退化为两段，见 出入说明） */
+/** 是否每个单位都带了四状态拆分 */
 const unitsWithStatus = computed(
   () => byUnit.value.length > 0 && byUnit.value.every((u) => Array.isArray(u.statuses) && u.statuses.length)
 )
@@ -350,6 +413,57 @@ function miniDash(r) {
   const v = clamp01(r)
   return `${(MINI_C * v).toFixed(2)} ${(MINI_C * (1 - v)).toFixed(2)}`
 }
+/** 大环的任意比率 dasharray（长期/短期两块共用 RING_R 尺寸） */
+function bigDash(r) {
+  const v = clamp01(r)
+  return `${(RING_C * v).toFixed(2)} ${(RING_C * (1 - v)).toFixed(2)}`
+}
+
+/**
+ * 签收状态饼：把 byStatus 的四个计数按占比画成环形饼。
+ * 每段用 stroke-dasharray=[本段长度, 剩余] + 负的 dashoffset 把它推到累计位置，
+ * 不依赖额外图形库，也不受 viewBox 缩放影响。
+ */
+const statusTotal = computed(() => statusPie.value.reduce((s, x) => s + x.count, 0))
+
+/** 参与单位数：byUnit 里的单位个数（没有接收任务时不显示 0 个空块） */
+const unitCount = computed(() => byUnit.value.length)
+/** 接收任务总数 = 四状态计数之和（通知 × 单位） */
+const recvTotal = computed(() => statusTotal.value)
+/** 已完成接收任务（签收走到 DONE 的那些行） */
+const recvDone = computed(() => {
+  const done = statusPie.value.find((s) => s.status === 'DONE')
+  return done ? done.count : 0
+})
+/** 单位平均完成度：各单位 rate 的算术平均（比总完成率更能看出是否有单位掉队） */
+const avgUnitRate = computed(() => {
+  const list = byUnit.value
+  if (!list.length) return 0
+  const sum = list.reduce((s, u) => s + num(u.rate), 0)
+  return sum / list.length
+})
+const statusPie = computed(() => {
+  const rows = statusMeta.value.map((m) => ({
+    status: m.status,
+    text: m.text,
+    color: m.color,
+    count: num(m.count)
+  }))
+  const total = rows.reduce((s, x) => s + x.count, 0)
+  let acc = 0
+  return rows.map((r) => {
+    const frac = total > 0 ? r.count / total : 0
+    const len = RING_C * frac
+    const seg = {
+      ...r,
+      frac,
+      dash: `${len.toFixed(2)} ${(RING_C - len).toFixed(2)}`,
+      offset: (-acc).toFixed(2)
+    }
+    acc += len
+    return seg
+  })
+})
 
 const isEmpty = computed(() => !!data.value && num(data.value.totals?.notices) === 0)
 const scopeText = computed(() => {
@@ -375,7 +489,7 @@ function toggleUnit(u) {
 function toggleCat(c) {
   expandedCat.value = expandedCat.value === c.category ? null : c.category
 }
-/** 下钻只跳详情（：不给列表页加筛选参数） */
+/** 下钻只跳详情 */
 function openNotice(id) {
   if (id === null || id === undefined || id === '') return
   router.push(`/notices/${id}`)
@@ -495,6 +609,94 @@ onMounted(load)
 }
 
 /* ——— ② 环形图 ——— */
+/* ——— 补充指标行：比主 KPI 小一号，横向自适应 ——— */
+.stats-sub {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin-top: -4px;
+}
+
+.stat.slim {
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid #e3ebf3;
+}
+
+.stat.slim .stat-value {
+  font-size: 26px;
+}
+
+.stat.slim .stat-sub {
+  font-size: 15px;
+}
+
+/* ——— 统一图表区：所有环形/饼图并排 —— */
+.charts-block {
+  background: linear-gradient(180deg, #fbfdff 0%, #f6f9fc 100%);
+  border: 1px solid #e3ebf3;
+  border-radius: 12px;
+  padding: 14px 16px 16px;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.chart-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 6px;
+  background: #fff;
+  border: 1px solid #eaeff5;
+  border-radius: 10px;
+}
+
+.chart-cap {
+  font-size: 17px;
+  font-weight: 700;
+  color: #1f4e79;
+  letter-spacing: 0.3px;
+}
+
+/* 图表区里的环统一小一号，四个并排才不挤 */
+.chart-item .ring {
+  width: 168px;
+  height: 168px;
+}
+
+.chart-item .ring-pct {
+  font-size: 26px;
+}
+
+.chart-item .ring-sub {
+  font-size: 16px;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.chart-legend.col {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 0 10px;
+}
+
+.chart-legend .lg em {
+  font-style: normal;
+  color: #8d95a3;
+  margin-left: auto;
+}
+
 .ring-wrap {
   display: flex;
   align-items: center;

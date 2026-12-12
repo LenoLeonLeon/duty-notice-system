@@ -79,8 +79,28 @@
         </el-descriptions>
 
         <div class="section">
-          <div class="section-title">通知正文</div>
-          <div class="pre-wrap body-text"><TimeText :text="detail?.content || '（无正文）'" /></div>
+          <div class="section-title">
+            通知正文
+            <!-- 只有特别长的正文才出现折叠控件，短通知不占版面 -->
+            <span v-if="bodyLong" class="hint">
+              （正文较长，{{ bodyExpanded ? '已展开' : '已折叠，可在框内上下滚动查看' }}）
+            </span>
+          </div>
+          <div
+            ref="bodyBox"
+            class="body-box"
+            :class="{ 'is-clamped': bodyLong && !bodyExpanded }"
+            data-testid="notice-body-box"
+          >
+            <div ref="bodyInner" class="pre-wrap body-text">
+              <TimeText :text="detail?.content || '（无正文）'" />
+            </div>
+          </div>
+          <div v-if="bodyLong" class="body-actions">
+            <el-button link type="primary" data-testid="body-toggle" @click="toggleBody">
+              {{ bodyExpanded ? '折叠正文 ▲' : '展开全文 ▼' }}
+            </el-button>
+          </div>
         </div>
 
         <div class="section">
@@ -105,7 +125,7 @@
         <div class="section annotation-section" data-testid="annotation-section">
           <div class="section-title">
             批注
-            <span class="hint">（中心级批注全场可见；部门级 / 技术组批注仅同单位可见；每个账号一条，再写即覆盖自己那条）</span>
+            <span class="hint">（所有批注全员可见：中心级 / 部门级 / 技术组都会出现在这里；每个账号一条，再写即覆盖自己那条）</span>
           </div>
 
           <div v-if="annotationGroups.length" class="annotation-list" data-testid="annotation-list">
@@ -151,7 +171,7 @@
           </div>
         </div>
 
-        <!-- 催办记录（只读）。把「催办」按钮搬到列表后，
+        <!-- 催办记录（只读）。§63 把「催办」按钮搬到列表后，
              这里保留只读展示 —— 否则下级只能在列表看到「已催办 N 次」却读不到领导催了什么。
              可见范围由后端 visibleToViewer 决定：中心级催办全员可见，部门/技术组催办仅本单位可见。 -->
         <div v-if="urges.length" class="section urge-section" data-testid="urge-section">
@@ -241,7 +261,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import AppLayout from '../components/AppLayout.vue'
@@ -261,7 +281,7 @@ const busy = ref(false)
 const remindVisible = ref(false)
 const remindOrgIds = ref([])
 
-// ——— 第 25.4 / 25.5 节：置顶 / 提醒（都按账号，前端不传 userId） ———
+// —— 第 25.4 / 25.5 节：置顶 / 提醒（都按账号，前端不传 userId） ———
 // 备注（remark）已并入「批注」，前端不再有独立的备注状态
 const pinBusy = ref(false)
 const reminderVisible = ref(false)
@@ -304,10 +324,10 @@ function isMine(r) {
 const annotationDraft = ref('')
 const annotationBusy = ref(false)
 
-/** 中心级写入口：ADMIN / HQ 写的是 notice.note*/
+/** 中心级写入口：ADMIN / HQ 写的是 notice.note */
 const campLevel = computed(() => auth.isAdmin || auth.isCamp)
 
-/** 展示顺序：中心级 → 部门级 → 技术组*/
+/** 展示顺序：中心级 → 部门级 → 技术组 */
 const ANNOTATION_LEVELS = [
   { level: 'HQ', text: '中心级' },
   { level: 'DEPT', text: '部门级' },
@@ -315,7 +335,7 @@ const ANNOTATION_LEVELS = [
 ]
 
 /**
- * 空内容一律不渲染（只为有内容的组渲染）。
+ * 空内容一律不渲染。
  * 口径：后端**不再**排除 level=HQ 的批注行（中心级领导写的就是这种），归入中心级组；
  * 历史上 曾要求排除，那种口径下中心属领导写的批示会凭空消失，故前端按「不丢用例」实现。
  */
@@ -332,7 +352,7 @@ const annotationGroups = computed(() => {
   groups.forEach((g) => {
     byLevel[g.level] = g
   })
-  // ：录入人写的那条已由后端合成进 annotations（isNote: true），因此中心级组＝level=HQ 的行，
+  //：录入人写的那条已由后端合成进 annotations（isNote: true），因此中心级组＝level=HQ 的行，
   // 与其他人写的批注格式完全一致（姓名 + 内容 + 时间），前端不再有任何单独的 note 渲染分支。
   otherAnnotations.value.forEach((a) => {
     const g = byLevel[a.level] || byLevel.DEPT
@@ -353,7 +373,7 @@ function annotationWho(a) {
   return a?.displayName || ''
 }
 
-/** ：按角色给不同 placeholder（中心级 / 部门·技术组 / 领导） */
+/**：按角色给不同 placeholder（中心级 / 部门·技术组 / 领导） */
 const annotationPlaceholder = computed(() => {
   if (campLevel.value) return '更新中心级批注（留空保存＝清空）'
   if (auth.isVisitor) return '填写批示（留空保存＝删除自己那条）'
@@ -364,7 +384,7 @@ const annotationHint = computed(() =>
   campLevel.value ? '一条中心级批注，所有人可见' : '只能改自己那条，别人的只读'
 )
 
-/** ：催办记录（只读）。后端已按可见性过滤并倒序下发，这里再排一次兜底。 */
+/**：催办记录（只读）。后端已按可见性过滤并倒序下发，这里再排一次兜底。 */
 const urges = computed(() =>
   (Array.isArray(detail.value?.urges) ? detail.value.urges : [])
     .slice()
@@ -409,6 +429,38 @@ function statusClass(status) {
     { UNVIEWED: 'tag-run', VIEWED: 'tag-viewed', ACCEPTED: 'tag-long', DONE: 'tag-done' }[status] || 'tag-run'
   )
 }
+
+
+/* ——— 正文折叠：仅当正文渲染高度超过可视区一半时才出现（短通知不打扰） ——— */
+const bodyBox = ref(null)
+const bodyInner = ref(null)
+const bodyLong = ref(false)
+const bodyExpanded = ref(false)
+/** 折叠高度上限：可视区的一半，超过就折叠并给右侧滚动条 */
+const BODY_CLAMP_RATIO = 0.5
+const bodyClampPx = ref(420)
+
+function measureBody() {
+  const inner = bodyInner.value
+  const box = bodyBox.value
+  if (!inner || !box) { bodyLong.value = false; return }
+  const vh = window.innerHeight || 800
+  const limit = Math.round(vh * BODY_CLAMP_RATIO)
+  bodyClampPx.value = limit
+  // 先把折叠态解除，量到真实内容高度，再决定是否折叠
+  const wasClamped = box.classList.contains('is-clamped')
+  if (wasClamped) box.classList.remove('is-clamped')
+  const h = inner.getBoundingClientRect().height
+  if (wasClamped) box.classList.add('is-clamped')
+  bodyLong.value = h > limit
+  if (!bodyLong.value) bodyExpanded.value = false
+}
+
+function toggleBody() {
+  bodyExpanded.value = !bodyExpanded.value
+}
+
+function onBodyResize() { measureBody() }
 
 async function load() {
   loading.value = true
@@ -515,7 +567,7 @@ async function togglePin() {
 async function saveAnnotation() {
   if (annotationBusy.value) return
   const content = annotationDraft.value.trim()
-  // ：空内容不是错误 —— 中心级清空 notice.note，其他角色删除自己那条，因此不做非空拦截
+  //：空内容不是错误 —— 中心级清空 notice.note，其他角色删除自己那条，因此不做非空拦截
   annotationBusy.value = true
   try {
     await noticeApi.saveAnnotation(route.params.id, content)
@@ -698,7 +750,23 @@ async function doUnitUncomplete() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  await nextTick()
+  measureBody()
+  window.addEventListener('resize', onBodyResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', onBodyResize)
+})
+
+// 详情换了（切通知 / 刷新）就重新判断要不要折叠
+watch(detail, async () => {
+  bodyExpanded.value = false
+  await nextTick()
+  measureBody()
+})
 // 同一组件内切换 /notices/:id（浏览器前进后退、详情间跳转）也要重新拉数据
 watch(
   () => route.params.id,
@@ -760,6 +828,62 @@ watch(
   margin-bottom: 10px;
 }
 
+.body-box {
+  position: relative;
+}
+
+/* 折叠态：限高到可视区一半，超出部分在框内上下滚动（右侧出现滚动条） */
+.body-box.is-clamped {
+  max-height: 50vh;
+  overflow-y: auto;
+  border-radius: 6px;
+  /* 让滚动条在右侧可见、不压住文字 */
+  scrollbar-gutter: stable;
+}
+
+.body-box.is-clamped .body-text {
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
+.body-box.is-clamped::-webkit-scrollbar {
+  width: 10px;
+}
+
+.body-box.is-clamped::-webkit-scrollbar-thumb {
+  background: #c3ccd8;
+  border-radius: 6px;
+}
+
+.body-box.is-clamped::-webkit-scrollbar-track {
+  background: #f2f4f7;
+  border-radius: 6px;
+}
+
+/* 底部渐隐提示：还有内容没看完 */
+.body-box.is-clamped::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 26px;
+  margin-top: -26px;
+  background: linear-gradient(180deg, rgba(250, 250, 250, 0), #fafafa);
+  pointer-events: none;
+}
+
+.body-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.body-actions :deep(.el-button) {
+  font-size: 17px;
+  font-weight: 600;
+}
+
 .body-text {
   background: #fafafa;
   border: 1px solid #ebeef5;
@@ -788,7 +912,7 @@ watch(
   color: #4e5969;
 }
 
-/* ——— 新增区块（字号一律 ≥16px，与全站字号体系一致） ——— */
+/* —— 第 25 节新增区块（字号一律 ≥16px，与全站字号体系一致） ——— */
 .tag-remind {
   background: #eef4ff;
   color: #1f4e79;
@@ -904,7 +1028,7 @@ watch(
   gap: 14px;
 }
 
-/* ——— ：催办记录（只读展示，视觉沿用批注区，不引新组件） ——— */
+/* ———：催办记录（只读展示，视觉沿用批注区，不引新组件） ——— */
 .urge-list {
   display: flex;
   flex-direction: column;

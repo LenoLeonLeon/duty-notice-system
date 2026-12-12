@@ -50,6 +50,23 @@ notice into a record with state, deadline, accountability, and statistics.
 
 | Module | Description |
 |---|---|
+| **Notices** | Create / edit / delete, multiple deadline nodes, recipient units, auto long/short term classification, overdue highlight, keyword search, long-body folding |
+| **Status tracking** | Each recipient unit has its own state (unviewed / viewed / accepted / done); HQ sees everything |
+| **Annotations** | Grouped by level (center / dept / tech group); every account can read them all, one note per account |
+| **Urging** | Leader accounts can urge a notice repeatedly; each urge is logged and never changes acknowledgement state |
+| **Overview dashboard** | Leader landing page: completion ring, acknowledgement breakdown, per-unit bars, overdue counts |
+| **Batch operations** | Batch complete, batch delete (3-day recycle bin) |
+| **Duty diary** | HQ only, daily digest with Word export |
+| **Weekly plan** | One entry per week, plus weekday × AM/PM templates with one-click generation |
+| **Personnel status** | Departments report on-duty / leave / travel / training; HQ aggregates |
+| **Item records** | Notepad (rich text: bold, highlight, rule) plus a key-items register for inspections |
+| **Statistics** | Duty stats, attendance stats, by unit and time |
+| **Accounts** | Four role levels bound to an org unit, BCrypt password hashing |
+| **Theme** | Dark / light mode toggle, remembered per browser |
+| **Offline (opt-in)** | One click caches the current account's notices and personnel status for read-only viewing when the network is down; refreshes automatically when back online |
+| **AI summary** (optional) | Any OpenAI-compatible endpoint; hidden when not configured |
+
+---|---|
 | **Notices** | Create / edit / delete, multiple deadline nodes, recipient units, auto long/short term classification, overdue highlight |
 | **Status tracking** | Each recipient unit has its own state (unviewed / viewed / accepted / done); HQ sees everything |
 | **Batch operations** | Batch complete, batch delete (3-day recycle bin) |

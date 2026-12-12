@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 /**
  * 领导（GUEST）催办：仅领导可写，**只增不改不删**。
  * <p>一次催办一行，同一账号可对同一条通知反复催办（每次都新增）。
- * <p>与备注/批示的分界：催办写入**没有任何副作用** —— 不改签收状态、不触发 、不写 {@code notice_changed}。
+ * <p>与备注/批示的分界：催办写入**没有任何副作用** —— 不改签收状态、不触发、不写 {@code notice_changed}。
  * <p>可见范围与批示同口径：{@code level=HQ} 全体可见，其余按 {@code org_id} 同单位互见。
  */
 @Entity

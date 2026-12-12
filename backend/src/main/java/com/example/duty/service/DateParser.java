@@ -15,7 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 时间解析器（契约第 4 节 + ）。
+ * 时间解析器。
  * <p>支持：2026.11.20 / 26.11.20 / 2026-11-20 / 11.20 / 11-20 / 11/20 / 11月20日 /
  * 今天 / 明天 / 后天 / 周五 / 本周五 / 下周三 / 本月底 / 月初 / 下个月；可混写说明文字。
  * <p>无年份按基准日的年份；带时刻（HH:mm、HH时、上午9点、下午3点）用之，无时刻取当天 23:59:59。
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  * <p><b>基准日期</b>：所有相对表达（今天/明天/后天/本周X/下周X/月底/月初/下个月）
  * 一律以调用方传入的 {@code baseDate} 推算，绝不使用系统当天。基准日 = 该通知的 noticeDate。
  * <ul>
- *   <li>「周五」= 基准日所在那一周的周五（覆盖 的周末顺延规则：
+ *   <li>「周五」= 基准日所在那一周的周五（ 覆盖 的周末顺延规则：
  *       周六/周日的基准日仍算同一 ISO 周，要跨周请写「下周五」）</li>
 
  *   <li>纯年份（{@code 2026}、{@code 2026年}）不构成时间节点，不产出候选</li>
@@ -130,7 +130,7 @@ public final class DateParser {
 
     private static final String[] CN_DIGITS = {"一", "二", "三", "四", "五", "六", "日", "天"};
     private static final String[] WEEK_PREFIX = {"本周", "这周", "下周", "下下周", "上周"};
-    /** 光写星期的前缀（「周五」「星期三」「礼拜天」） */
+    /** 光写星期的前缀 */
     private static final String[] WEEK_DAY_PREFIX = {"周", "星期", "礼拜"};
     /** 带这些前缀的星期表达已由 {@link #WEEK_PREFIX} 覆盖，裸词不再重复产出 */
     private static final String[] WEEK_PREFIX_SHADOW = {"本", "这", "下", "上", "每", "逢"};
@@ -144,7 +144,7 @@ public final class DateParser {
         return parse(text, LocalDate.now());
     }
 
-    /** 以指定基准日期解析（：基准日 = 通知的 noticeDate，缺省今天）。 */
+    /** 以指定基准日期解析。 */
     public static Parsed parse(String text, LocalDate baseDate) {
         if (text == null || text.isBlank()) {
             throw new DateParseException(-1, "时间为空，请填写如：" + SUPPORTED_HINT);
@@ -198,7 +198,7 @@ public final class DateParser {
 
     /**
      * 从一段正文中抽取全部可识别时间（指定基准日）。
-     * <p>：相对表达全部按 {@code baseDate} 推算；纯年份与模糊表述不产出候选。
+     * <p>§24.2：相对表达全部按 {@code baseDate} 推算；纯年份与模糊表述不产出候选。
      */
     public static List<Parsed> parseAll(String text, LocalDate baseDate) {
         List<Parsed> result = new ArrayList<>();
@@ -229,12 +229,12 @@ public final class DateParser {
         }
         int end = Math.min(text.length(), from + 24);
         String seg = text.substring(from, end);
-        String cleaned = seg.replaceAll("^[\\s，,。.；;、:：的]+", "");
+        String cleaned = seg.replaceAll("^[\\s，。.；;、:：的]+", "");
         cleaned = cleaned.replaceAll("^(之前|以前|前|截止|截至|内)", "");
         int cut = cleaned.length();
         for (int i = 0; i < cleaned.length(); i++) {
             char ch = cleaned.charAt(i);
-            if ("，,。.；;、\n\r".indexOf(ch) >= 0) {
+            if ("，。.；;、\n\r".indexOf(ch) >= 0) {
                 cut = i;
                 break;
             }
@@ -247,7 +247,7 @@ public final class DateParser {
     private static int clauseStart(String text, int pos) {
         for (int i = pos - 1; i >= 0; i--) {
             char ch = text.charAt(i);
-            if ("，,。；;、\n\r".indexOf(ch) >= 0) {
+            if ("，。；;、\n\r".indexOf(ch) >= 0) {
                 return i + 1;
             }
         }
@@ -258,7 +258,7 @@ public final class DateParser {
         int limit = Math.min(text.length(), from + 16);
         for (int i = from; i < limit; i++) {
             char ch = text.charAt(i);
-            if ("，,。；;、\n\r".indexOf(ch) >= 0) {
+            if ("，。；;、\n\r".indexOf(ch) >= 0) {
                 return i;
             }
         }
@@ -332,7 +332,7 @@ public final class DateParser {
     }
 
     private static List<Cand> gather(String rawText, LocalDate today) {
-        // ：模糊表述先遮蔽，绝不为它们编造日期
+        //：模糊表述先遮蔽，绝不为它们编造日期
         String text = maskFuzzy(rawText);
         List<Cand> out = new ArrayList<>();
 
@@ -373,7 +373,7 @@ public final class DateParser {
         addKeyword(out, text, "月初", monthStart(today));
         addKeyword(out, text, "下个月", monthStart(today));
 
-        // ：「周三」= 基准日所在周的周三；「下周三 / 上周三」= 下一 / 上一周
+        //：「周三」= 基准日所在周的周三；「下周三 / 上周三」= 下一 / 上一周
         LocalDate monday = weekMonday(today);
         for (String prefix : WEEK_PREFIX) {
             for (int i = 0; i < CN_DIGITS.length; i++) {

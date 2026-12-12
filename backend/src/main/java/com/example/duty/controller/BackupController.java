@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 备份接口（仅 ADMIN，//）。
+ * 备份接口。
  */
 @RestController
 @RequestMapping("/api/backups")

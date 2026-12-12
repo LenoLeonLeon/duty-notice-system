@@ -42,9 +42,9 @@ import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * 备份服务（契约第 7 节 + ）。
+ * 备份服务。
  * <ul>
- *   <li>滚动备份：{@code app.backup.rolling-interval-seconds} 一次（起默认 3600 秒/每小时），
+ *   <li>滚动备份：{@code app.backup.rolling-interval-seconds} 一次，
  *       一次 mysqldump → gzip → 先写 .tmp 再原子改名覆盖 {@code backups/rolling.sql.gz}（路径与语义不变）</li>
  *   <li>三级归档：rolling 成功后<b>本地复制</b>出日份 {@code backups/<yyyy-MM>/daily-<yyyy-MM-dd>.sql.gz}
  *       与月份 {@code backups/<yyyy-MM>/monthly-<yyyy-MM>.sql.gz}，复制同样 .tmp → ATOMIC_MOVE，
@@ -150,7 +150,7 @@ public class BackupService {
             t.setDaemon(true);
             return t;
         });
-        // 滚动备份：固定频率（默认 3600 秒 = 每小时）；启动后先跑一次，便于立刻看到文件
+        // 滚动备份：固定频率；启动后先跑一次，便于立刻看到文件
         scheduler.scheduleAtFixedRate(this::rollingTick, 5,
                 Math.max(1, rollingIntervalSeconds), TimeUnit.SECONDS);
         // 启动时若正处静默期，首次滚动也会被 rollingTick 自行跳过（这里只做提示）
@@ -196,7 +196,7 @@ public class BackupService {
             logQuietSkip("年度快照检查");
             return;
         }
-        // ：定时任务与三个对外动作共用 same running 锁，避免手动备份与年度快照同时 dump
+        //：定时任务与三个对外动作共用 same running 锁，避免手动备份与年度快照同时 dump
         if (!running.compareAndSet(false, true)) {
             log.warn("上一次备份尚未完成，跳过本次年度快照检查（不排队堆积）");
             return;
@@ -215,7 +215,7 @@ public class BackupService {
     /**
      * 当前是否处于夜间静默期：以服务器本地小时判断，边界含头不含尾
      * （默认 01:00:00 起算，07:00:00 恢复）。起止可写反以支持跨零点区间，如 22–6。
-     * <p>起改为 public：{@code GET /api/backups/status} 要把当刻状态如实报给界面状态条。
+     * <p> 起改为 public：{@code GET /api/backups/status} 要把当刻状态如实报给界面状态条。
      * 纯计算、无 IO、无副作用。
      */
     public boolean inQuietPeriod() {
@@ -240,7 +240,7 @@ public class BackupService {
                 quietEndHour);
     }
 
-    // ==================== 对外动作（共用 running 锁，） ====================
+    // ==================== 对外动作 ====================
 
     /** POST /api/backups/run：刷新最新快照 rolling.sql.gz，并刷新当日日份与当月月份。 */
     public BackupRecord triggerRolling() {
@@ -331,7 +331,7 @@ public class BackupService {
         return rec;
     }
 
-    // ==================== 记录查询====================
+    // ==================== 记录查询 ====================
 
     /** 最近 30 条备份记录（原行为）。 */
     public List<BackupRecord> recent() {
@@ -347,7 +347,7 @@ public class BackupService {
         return recordRepo.findByPeriodOrStartedAt(p, from, to);
     }
 
-    // ==================== 按月留存与删除====================
+    // ==================== 按月留存与删除 ====================
 
     /**
      * 月份聚合：<b>以磁盘目录扫描为准</b>，retain 取自 backup_month（无记录视为 0），按 period 倒序。
@@ -456,7 +456,7 @@ public class BackupService {
         return new DeleteResult(p, deletedFiles, deletedRecords);
     }
 
-    /** 月份聚合结果（的字段，controller 负责按契约字段名输出）。 */
+    /** 月份聚合结果。 */
     public record MonthStat(String period, int dailyCount, boolean hasMonthly, int manualCount,
                             long totalBytes, int retain, LocalDateTime lastBackupAt) {
     }
@@ -465,7 +465,7 @@ public class BackupService {
     public record DeleteResult(String period, int deletedFiles, int deletedRecords) {
     }
 
-    // ==================== 状态访问（只读，） ====================
+    // ==================== 状态访问 ====================
 
     /** {@code app.backup.enabled}：备份总开关。 */
     public boolean isEnabled() {

@@ -27,7 +27,7 @@ public interface BackupRecordRepository extends JpaRepository<BackupRecord, Long
                                                @Param("from") LocalDateTime from,
                                                @Param("to") LocalDateTime to);
 
-    /** 删除某月记录（DELETE /api/backups/months/{period} 用）。 */
+    /** 删除某月记录。 */
     @Modifying
     @Transactional
     @Query("delete from BackupRecord r where r.period = :period")

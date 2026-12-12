@@ -9,7 +9,7 @@
         提示中的条目置顶并整行标黄；点「完成本期」即记入完成记录并自动指向下一周期
       </span>
       <div class="rt-actions">
-        <!-- 契约 ：默认不显示已停用；勾选后列全部（含停用行） -->
+        <!-- 契约：默认不显示已停用；勾选后列全部（含停用行） -->
         <el-checkbox v-model="showDisabled" data-testid="rt-show-disabled" @change="load"
           >显示已停用</el-checkbox
         >
@@ -57,7 +57,7 @@
           <span class="rt-title-text">{{ row.title || '（无标题）' }}</span>
         </div>
         <div class="rt-cycle">{{ cycleText(row) }}</div>
-        <!-- 契约 / ：约定时间 = 规则文案 + 时间；有解析日期时下方小字「下次：…」 -->
+        <!-- 契约 /：约定时间 = 规则文案 + 时间；有解析日期时下方小字「下次：…」 -->
         <div class="rt-due">
           <div class="rt-due-main" :data-testid="'rt-due-' + row.id">{{ dueText(row) }}</div>
           <div v-if="resolvedText(row)" class="rt-due-sub" :data-testid="'rt-due-sub-' + row.id">
@@ -78,7 +78,7 @@
             @click="markDone(row)"
             >完成本期</el-button
           >
-          <!-- 契约 ：中心/管理员可停用（替代原「完成即结束」），停用后不再提示 -->
+          <!-- 契约：中心/管理员可停用（替代原「完成即结束」），停用后不再提示 -->
           <el-button
             v-if="canManage"
             link
@@ -88,7 +88,7 @@
             @click="toggleEnabled(row)"
             >{{ isDisabled(row) ? '启用' : '停用' }}</el-button
           >
-          <!-- 契约 ：完成历史（最近 5 条） -->
+          <!-- 契约：完成历史（最近 5 条） -->
           <el-button link type="primary" :data-testid="'routine-logs-' + row.id" @click="openLogs(row)"
             >历史</el-button
           >
@@ -129,7 +129,7 @@
             <el-radio-button value="EVENING">晚上</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <!-- 契约 ：非 DAILY 周期用「规则下拉 + 时间」表达，日期日历不再出现 -->
+        <!-- 契约：非 DAILY 周期用「规则下拉 + 时间」表达，日期日历不再出现 -->
         <el-form-item v-else :label="ruleLabel" required>
           <el-select v-model="form.dueRule" data-testid="rt-rule" class="w-full" placeholder="选择规则">
             <el-option v-for="o in ruleOptions" :key="o.value" :label="o.label" :value="o.value" />
@@ -189,7 +189,7 @@ import {
 
 const auth = useAuthStore()
 
-/** 周期 → 中文（契约 32.3 表格） */
+/** 周期 → 中文 */
 const CYCLE_TEXT = {
   DAILY: '每日',
   WEEKLY: '每周',
@@ -201,7 +201,7 @@ const CYCLE_TEXT = {
 const PERIOD_TEXT = { AM: '上午', PM: '下午', EVENING: '晚上' }
 const CYCLE_OPTIONS = Object.entries(CYCLE_TEXT).map(([value, label]) => ({ value, label }))
 
-/** 契约 ：弹窗底部灰色说明 */
+/** 契约：弹窗底部灰色说明 */
 const HINT_TEXT =
   '系统按今天自动算下一次日期，到期前 N 天提醒（每周提前 1 天、每月提前 3 天、季度及以上提前 7 天）'
 
@@ -215,7 +215,7 @@ const loading = ref(false)
 const errorMsg = ref('')
 const doneBusy = ref(null)
 const enabledBusy = ref(null)
-/** 契约 ：默认只列启用的；勾选后带上停用行 */
+/** 契约：默认只列启用的；勾选后带上停用行 */
 const showDisabled = ref(false)
 
 const logsVisible = ref(false)
@@ -237,7 +237,7 @@ const form = ref({
   content: ''
 })
 
-/** 中心/管理员：可新增、编辑、删除（契约 32.3 权限） */
+/** 中心/管理员：可新增、编辑、删除 */
 const canManage = computed(() => auth.role === 'ADMIN' || auth.role === 'HQ')
 /** 分队/技术组：只能点「已完成」；访客只读，没有任何按钮 */
 const canDone = computed(() => ['ADMIN', 'HQ', 'DEPT'].includes(auth.role))
@@ -245,7 +245,7 @@ const showOps = computed(() => canManage.value || canDone.value)
 /** 管理员没有本单位，必须显式选接收单位；中心/分队默认本单位，可改可不改 */
 const needOrgPick = computed(() => canManage.value && orgs.value.length > 0)
 
-/** 契约 ：DAILY 才有时段与日历，其它周期换成规则下拉 */
+/** 契约：DAILY 才有时段与日历，其它周期换成规则下拉 */
 const isDaily = computed(() => String(form.value.cycle || 'DAILY').toUpperCase() === 'DAILY')
 const ruleOptions = computed(() => ruleOptionsOf(form.value.cycle))
 const ruleLabel = computed(() => ruleFieldLabel(form.value.cycle))
@@ -301,7 +301,7 @@ function notifyAtOf(row) {
  * 是否「提示中」：契约要求后端算，前端只渲染。
  * 后端给了布尔标记就用；没给（或接口未就绪）时按提前量在本地兜底算，
  * 保证「置顶 + 标黄」这套 UI 在后端字段命名不同/缺失时依然正确。
- * 契约 ：停用的不参与提示。
+ * 契约：停用的不参与提示。
  */
 function isNotifying(row) {
   if (!row || row.done || isDisabled(row)) return false
@@ -313,7 +313,7 @@ function isNotifying(row) {
   return Date.now() >= at
 }
 
-/** 契约 ：enabled=0（后端可能给布尔或 0/1；缺省视为启用） */
+/** 契约：enabled=0（后端可能给布尔或 0/1；缺省视为启用） */
 function isDisabled(row) {
   if (!row) return false
   const v = row.enabled != null ? row.enabled : row.isEnabled
@@ -346,7 +346,7 @@ function canComplete(row) {
 }
 
 const sortedRows = computed(() => {
-  // 契约：notifyAt asc；提示中的必须排最前，停用行不排最前（不参与提示）
+  // 契约：notifyAt asc；提示中的必须排最前，停用行不排最前
   return rows.value
     .map((row, index) => ({ row, index }))
     .sort((a, b) => {
@@ -419,7 +419,7 @@ async function load() {
   loading.value = true
   errorMsg.value = ''
   try {
-    // ：默认只要启用的；勾选「显示已停用」才让后端把停用行一起带回来
+    //：默认只要启用的；勾选「显示已停用」才让后端把停用行一起带回来
     rows.value = normalize(await routineTaskApi.list({ tab: 'all', enabled: showDisabled.value ? 'all' : '1' }))
   } catch (e) {
     rows.value = []
@@ -434,7 +434,7 @@ async function load() {
 
 
 /**
- * 契约 ：周期切换时清空不相关字段——
+ * 契约：周期切换时清空不相关字段——
  * 换周期后旧规则在新周期里没有意义（W3 不能用在 MONTHLY），日历也只属于 DAILY。
  */
 function onCycleChange(v) {
@@ -544,7 +544,7 @@ function fallbackNextDate(row) {
 }
 
 /**
- * 「完成本期」= 完成本周期后自动进入下一周期（契约 /49.2）：
+ * 「完成本期」= 完成本周期后自动进入下一周期：
  * 该行保留、黄底去掉、不标「已完成」，状态列改「本周期已完成（MM-DD）」，
  * 约定时间列换成下一周期，并提示「已记入完成记录，下次：…」。
  */
@@ -572,7 +572,7 @@ async function markDone(row) {
   }
 }
 
-/** 契约 ：停用 / 启用（中心、管理员） */
+/** 契约：停用 / 启用（中心、管理员） */
 async function toggleEnabled(row) {
   const off = isDisabled(row)
   enabledBusy.value = row.id
@@ -589,7 +589,7 @@ async function toggleEnabled(row) {
   }
 }
 
-/** 契约 ：完成历史弹层（最近 5 条） */
+/** 契约：完成历史弹层（最近 5 条） */
 function openLogs(row) {
   logsTask.value = row
   logsVisible.value = true
@@ -688,7 +688,7 @@ onMounted(() => {
   padding: 12px 14px;
 }
 
-/* 契约 ：状态列要放下「本周期已完成（11-11）」，操作列要放下 完成本期/停用/历史/编辑/删除 */
+/* 契约：状态列要放下「本周期已完成（11-11）」，操作列要放下 完成本期/停用/历史/编辑/删除 */
 .rt-list.has-ops .rt-head,
 .rt-list.has-ops .rt-row {
   grid-template-columns: minmax(0, 1fr) 140px 190px 196px 236px;
@@ -719,7 +719,7 @@ onMounted(() => {
   background: #fafbfc;
 }
 
-/* 提示中的条目：整行醒目黄底 + 左侧橙色竖条（契约 32.3「置顶 + 标黄」）。
+/* 提示中的条目：整行醒目黄底 + 左侧橙色竖条。
    文字保持近黑色，黄底上对比度足够（#1f2329 on #ffe066 ≈ 12:1）。 */
 .rt-row.is-notify,
 .rt-row.is-notify:nth-child(even) {
@@ -741,7 +741,7 @@ onMounted(() => {
   text-decoration-color: #c3c9d2;
 }
 
-/* 契约 ：停用行整行置灰，不参与提示、不排最前 */
+/* 契约：停用行整行置灰，不参与提示、不排最前 */
 .rt-row.is-disabled {
   opacity: 0.6;
   color: #7a8290;
@@ -807,7 +807,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-/* 契约 ：主文案「每周三 09:00」，下方 16px 灰字「下次：yyyy-MM-dd」 */
+/* 契约：主文案「每周三 09:00」，下方 16px 灰字「下次：yyyy-MM-dd」 */
 .rt-due-main {
   line-height: 1.5;
 }
@@ -824,7 +824,7 @@ onMounted(() => {
   color: #5b6472;
 }
 
-/* 弹窗底部灰色说明（契约 ） */
+/* 弹窗底部灰色说明 */
 .rt-hint {
   margin: 2px 0 0;
   padding: 0 0 2px 104px;
@@ -850,12 +850,12 @@ onMounted(() => {
   color: #1a7f45;
 }
 
-/* 契约 ：本周期已完成（已记入完成记录，等下个周期） */
+/* 契约：本周期已完成（已记入完成记录，等下个周期） */
 .st-cycle-done {
   color: #1a7f45;
 }
 
-/* 契约 ：已停用 */
+/* 契约：已停用 */
 .st-off {
   color: #8d95a3;
 }

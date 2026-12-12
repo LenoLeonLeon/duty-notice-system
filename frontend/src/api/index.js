@@ -113,7 +113,7 @@ export const noticeApi = {
 
   /**
    * PUT /api/notices/{id}/remark {content}
-   * **已废弃**：把「备注」并入「批注」，前端不再调用本方法（只留接口防外部脚本断链，
+   * **已废弃**： 第 55 节把「备注」并入「批注」，前端不再调用本方法（只留接口防外部脚本断链，
    * 后端内部转调 的同一逻辑）。批注请用 saveAnnotation。
    */
   saveRemark: (id, content) => http.put(`/notices/${id}/remark`, { content }),
@@ -123,7 +123,7 @@ export const noticeApi = {
    * 三种角色共用一个接口，后端按角色分流：
    *   ADMIN / HQ（中心级）→ 更新 notice.note（≤2000 字）；空内容 = 清空中心级批注
    *   DEPT / GUEST       → 自己那条 notice_annotation（level / org_id 写入时快照）；空内容 = 删除自己那条
-   * 所有写入都会触发 （打回签收状态 + 挂「有改动」标记），与旧备注行为一致。
+   * 所有写入都会触发（打回签收状态 + 挂「有改动」标记），与旧备注行为一致。
    */
   saveAnnotation: (id, content) => http.put(`/notices/${id}/annotation`, { content }),
 
@@ -178,16 +178,16 @@ export const routineTaskApi = {
    * GET /api/routine-tasks?tab=all|due|done&enabled=1|0|all
    * → {items:[{id,title,content,cycle,period,dueDate,dueTime,dueRule,dueRuleText,dueDateResolved,
    *            notifyAt,notify,lastDoneAt,nextFrom,enabled,done,doneAt,orgName,...}], total, ...}
-   * 契约 ：非 DAILY 记录的 dueDate/dueTime 由后端按 dueRule 相对今天解析，
+   * 契约：非 DAILY 记录的 dueDate/dueTime 由后端按 dueRule 相对今天解析，
    * 并额外返回 dueRuleText（如「每周三」）与 dueDateResolved（解析出的具体日期）。
-   * 契约 ：enabled 缺省=只列启用的；显示已停用才传 all。
+   * 契约：enabled 缺省=只列启用的；显示已停用才传 all。
    * 排序由后端给（notifyAt asc），前端只做「提示中的兜底置顶 + 停用行排最后」。
    */
   list: (params) => http.get('/routine-tasks', { params: compactQuery(params) }),
 
   /**
    * POST /api/routine-tasks（中心/管理员）
-   * 契约 ：周期 + 规则 + 时间，不再让用户选具体日期
+   * 契约：周期 + 规则 + 时间，不再让用户选具体日期
    *   非 DAILY → {title,content,cycle,dueRule,dueTime}（dueRule 必填，如 W3 / M_END / Y_START）
    *   DAILY    → {title,content,cycle,period,dueDate,dueTime}（保留原时段 + 日期口径）
    */
@@ -200,20 +200,20 @@ export const routineTaskApi = {
   remove: (id) => http.delete(`/routine-tasks/${id}`),
 
   /**
-   * POST /api/routine-tasks/{id}/done = **完成本周期**（契约 /49.2，接收单位或中心）
+   * POST /api/routine-tasks/{id}/done = **完成本周期**
    * → 返回更新后的任务：lastDoneAt=now、nextFrom=本周期日期+1、dueDateResolved=下一周期、
    *   notify=false，done 保持 0（不再表示永久结束）。
    */
   done: (id) => http.post(`/routine-tasks/${id}/done`),
 
-  /** POST /api/routine-tasks/{id}/disable → enabled=0（中心、管理员）：停用后不再提示*/
+  /** POST /api/routine-tasks/{id}/disable → enabled=0（中心、管理员）：停用后不再提示 */
   disable: (id) => http.post(`/routine-tasks/${id}/disable`),
 
   /** POST /api/routine-tasks/{id}/enable → enabled=1（中心、管理员） */
   enable: (id) => http.post(`/routine-tasks/${id}/enable`),
 
   /**
-   * GET /api/routine-tasks/{id}/logs?limit=5 → 最近完成记录（契约 ）
+   * GET /api/routine-tasks/{id}/logs?limit=5 → 最近完成记录
    * → {taskId,title,limit,total,items:[{id,dueDate,doneAt,doneBy,title}]}（doneAt 倒序）
    */
   logs: (id, limit = 5) => http.get(`/routine-tasks/${id}/logs`, { params: { limit } })
@@ -531,10 +531,10 @@ export const personStatusApi = {
 
   remove: (id) => http.delete(`/person-status/${id}`),
 
-  /** POST /api/person-status/{id}/approve → APPROVED（仅中心/管理员，） */
+  /** POST /api/person-status/{id}/approve → APPROVED */
   approve: (id) => http.post(`/person-status/${id}/approve`),
 
-  /** POST /api/person-status/{id}/reject body {note} → REJECTED + 退回原因（note 必填，） */
+  /** POST /api/person-status/{id}/reject body {note} → REJECTED + 退回原因 */
   reject: (id, note) => http.post(`/person-status/${id}/reject`, { note }),
 
   /**
@@ -559,7 +559,7 @@ export const personStatusApi = {
    */
   yearly: (params) => http.get('/person-status/yearly', { params: compactQuery(params) }),
 
-  /** GET /api/person-status/yearly/export?year=&orgId= → .xlsx 两个 sheet*/
+  /** GET /api/person-status/yearly/export?year=&orgId= → .xlsx 两个 sheet */
   yearlyExport: (params) =>
     http.get('/person-status/yearly/export', {
       params: compactQuery(params),
@@ -567,7 +567,7 @@ export const personStatusApi = {
       timeout: 300000
     }),
 
-  /** GET /api/person-status/export → .xlsx（表头与导入一致，） */
+  /** GET /api/person-status/export → .xlsx */
   export: (params) =>
     http.get('/person-status/export', { params: compactQuery(params), responseType: 'blob', timeout: 300000 }),
 

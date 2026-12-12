@@ -38,7 +38,7 @@ public class NoticeController {
 
     /**
      * AI 解析：任何角色都可用（录入页用），失败回退不报错。
-     * <p>：只解析正文，标题只用来剥离，不参与时间解析；
+     * <p>§24.2：只解析正文，标题只用来剥离，不参与时间解析；
      * ：基准日期取 {@code noticeDate}（缺省今天）；
      * ：返回体额外带 contact / phone。
      */
@@ -269,7 +269,7 @@ public class NoticeController {
     // ==================== 批注 / 置顶 / 提醒 ====================
 
     /**
-     * 旧「写备注」路由：**起保留但内部转调批注**，落点与空内容语义
+     * 旧「写备注」路由：**§55.3 起保留但内部转调批注**，落点与空内容语义
      * 与新接口完全一致，只为防外部脚本断链（前端不再调用）。
      */
     @PutMapping("/{id}/remark")
@@ -282,7 +282,7 @@ public class NoticeController {
     /**
      * 写批注：body {@code {content}}，一条路由按角色分流 ——
      * 中心/管理员 → 更新 {@code notice.note}（留空 = 清空）；部门/技术组/领导 → 自己的
-     * {@code notice_annotation} 行（留空 = 删除自己那条）；所有写入都触发 。返回详情。
+     * {@code notice_annotation} 行（留空 = 删除自己那条）；所有写入都触发。返回详情。
      */
     @PutMapping("/{id}/annotation")
     public Map<String, Object> annotation(@PathVariable Long id,

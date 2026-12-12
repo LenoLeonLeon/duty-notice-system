@@ -97,7 +97,7 @@
           @click="focusPending"
         >待审核 {{ pendingCount }}</span>
         <el-button :loading="loading" data-testid="status-refresh" @click="refreshAll">刷新</el-button>
-        <!-- 最近归队（近 30 天）；与年度统计并列，均为次要按钮，不挤占主操作 -->
+        <!-- 最近归队（近 30 天）；§45.5 与年度统计并列，均为次要按钮，不挤占主操作 -->
         <el-button data-testid="status-recent-backed" @click="openRecentBacked">最近归队（{{ backedCount }}）</el-button>
         <el-button data-testid="status-yearly" @click="yearlyVisible = true">年度统计</el-button>
         <el-button data-testid="status-column-settings" @click="colSettingsVisible = true">列设置</el-button>
@@ -200,7 +200,7 @@
         <template #default="{ row }">
           <span v-if="col.key === 'personName'" class="cell-name" data-testid="cell-name">
             <span class="cn-text">{{ row.personName || '—' }}</span>
-            <!-- /：颜色只渲染后端 rowColor，文字提示放在姓名单元格小字 -->
+            <!-- §44.1/§44.5：颜色只渲染后端 rowColor，文字提示放在姓名单元格小字 -->
             <span
               v-if="colorFlagOf(row)"
               :class="['row-flag', colorFlagOf(row).cls]"
@@ -212,7 +212,7 @@
               :class="['rev-pill', `rev-${reviewOf(row).toLowerCase()}`]"
               data-testid="cell-review-pill"
             >{{ reviewLabelOf(row) }}</span>
-            <!-- ：审核状态列已隐藏，但「已退回」的退回原因仍要在填报单位视角可见（小字） -->
+            <!--：审核状态列已隐藏，但「已退回」的退回原因仍要在填报单位视角可见（小字） -->
             <span
               v-if="showRejectNote(row)"
               class="rev-note"
@@ -232,7 +232,7 @@
             <!-- 类型前彩色圆点（五色区分） -->
             <i :class="['tp-dot', `tp-${(row.typeCode || '').toLowerCase()}`]" data-testid="cell-type-dot"></i>
             <span class="tp-text">{{ row.typeLabel || '—' }}</span>
-            <!-- 「未到时间」：类型旁灰字「MM-DD 起」代替整行红/黄底色 -->
+            <!--「未到时间」：类型旁灰字「MM-DD 起」代替整行红/黄底色 -->
             <span v-if="startHintOf(row)" class="tp-start" data-testid="cell-type-start">{{ startHintOf(row) }}</span>
           </span>
           <span v-else-if="col.key === 'location'" class="cell-text">{{ row.location || '—' }}</span>
@@ -313,7 +313,7 @@
       </template>
     </el-table>
 
-    <!-- ————— 退回（：退回原因必填非空） ————— -->
+    <!-- ————— 退回 ————— -->
     <el-dialog
       v-model="rejectVisible"
       title="退回到位状态"
@@ -348,7 +348,7 @@
       </template>
     </el-dialog>
 
-    <!-- ————— 列设置（：姓名 / 审核状态 必留；按账号记忆） ————— -->
+    <!-- ————— 列设置 ————— -->
     <ColumnSettingsDialog
       v-model:visible="colSettingsVisible"
       :columns="columnOptions"
@@ -598,7 +598,7 @@
             </el-collapse-item>
           </el-collapse>
         </div>
-        <div v-if="importResult.local" class="imp-src">（后端 导入接口未就绪，本次为本机兜底导入）</div>
+        <div v-if="importResult.local" class="imp-src"></div>
       </div>
 
       <template #footer>
@@ -618,7 +618,7 @@
     <!-- 最近归队（近 30 天，可撤销） -->
     <RecentBackedDialog v-model="recentBackedVisible" :org-id="orgFilter" @changed="onBackedChanged" />
 
-    <!-- /年度统计（年份 + 汇总 + 三类表 + 导出） -->
+    <!-- §45.3/§45.4 年度统计（年份 + 汇总 + 三类表 + 导出） -->
     <YearlyStatsDialog
       v-model="yearlyVisible"
       :org-id="orgFilter"
@@ -661,8 +661,8 @@ import {
 } from '../../utils/personnel.js'
 
 const auth = useAuthStore()
-/** ：两个部门 + 技术组各自填写本单位；中心/管理员只读；访客只读 */
-// ：中心与管理員也可代任意单位录入/导入（分队仍只能本单位）
+/**：两个部门 + 技术组各自填写本单位；中心/管理员只读；访客只读 */
+//：中心与管理員也可代任意单位录入/导入（分队仍只能本单位）
 const canEdit = computed(() => auth.isUnit || auth.isCamp || auth.isAdmin)
 /** 中心/管理员需要先选单位再选人 */
 const needUnitPick = computed(() => auth.isCamp || auth.isAdmin)
@@ -704,7 +704,7 @@ let ignoredAll = []
 /** 两档合并的全量行（回读校验用：新存的行可能落在另一档，不能只看当前档） */
 let allPhaseRows = []
 
-/* ————— 列设置（+ ：姓名必留；审核状态列已隐藏、不再出现在列设置里） ————— */
+/* ————— 列设置 ————— */
 const LOCKED_COLS = ['personName']
 const COL_DEFS = [
   { key: 'personName', label: '姓名', width: 88 },
@@ -757,7 +757,7 @@ const visibleColumns = computed(() => {
     if (c.viewerOnly === 'canEdit' && !canEdit.value) return false
     return !hiddenCols.value.includes(c.key)
   })
-  // ：姓名永远占据首列并冻结（sticky left:0），后面的列横向滚动
+  //：姓名永远占据首列并冻结（sticky left:0），后面的列横向滚动
   const ordered = (() => {
     const arr = [...shown]
     const i = arr.findIndex((c) => c.key === 'personName')
@@ -789,7 +789,7 @@ function onToggleCol(key, checked) {
   persistHiddenCols()
 }
 
-/* ————— 审核状态（：PENDING 橙 / APPROVED 绿 / REJECTED 红） ————— */
+/* ————— 审核状态 ————— */
 const REVIEW_LABELS = { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已退回' }
 const reviewFilterOptions = [
   { value: 'PENDING', label: '待审核' },
@@ -797,9 +797,9 @@ const reviewFilterOptions = [
   { value: 'REJECTED', label: '已退回' }
 ]
 
-/** 中心 / 管理员＝审核方*/
+/** 中心 / 管理员＝审核方 */
 const canReview = computed(() => auth.isCamp || auth.isAdmin)
-/** 填报单位视角＝分队 / 技术组（退回原因只在这侧显示） */
+/** 填报单位视角＝分队 / 技术组 */
 const unitViewer = computed(() => auth.isUnit)
 
 /**
@@ -857,7 +857,7 @@ function reviewLabelOf(row) {
   return REVIEW_LABELS[reviewOf(row)] || '待审核'
 }
 
-/** ：已退回的行在填报单位视角下额外显示退回原因（小字） */
+/**：已退回的行在填报单位视角下额外显示退回原因（小字） */
 function showRejectNote(row) {
   return unitViewer.value && reviewOf(row) === 'REJECTED' && !!reviewNoteOf(row)
 }
@@ -867,7 +867,7 @@ function canOperate(row) {
   return canReview.value || isMine(row)
 }
 
-/* ————— 通过 / 退回（，仅中心/管理员） ————— */
+/* ————— 通过 / 退回 ————— */
 const approvingId = ref(null)
 const rejecting = ref(false)
 const rejectVisible = ref(false)
@@ -913,7 +913,7 @@ function openReject(row) {
 async function submitReject() {
   const note = String(rejectNote.value || '').trim()
   if (!note) {
-    // 契约 ：退回原因必填非空
+    // 契约：退回原因必填非空
     ElMessage.warning('请填写退回原因')
     return
   }
@@ -948,7 +948,7 @@ const yearlyVisible = ref(false)
 const backedCount = ref(0)
 
 /**
- * /行内文字标识：只读后端 rowColor，前端不按时间自己算颜色。
+ * 行内文字标识：只读后端 rowColor，前端不按时间自己算颜色。
  * RED＝今日归队、YELLOW＝明日离队。
  */
 function colorFlagOf(row) {
@@ -957,7 +957,7 @@ function colorFlagOf(row) {
   return null
 }
 
-/** 只有「今日归队且尚未归队确认」的行才给「归队确认」按钮*/
+/** 只有「今日归队且尚未归队确认」的行才给「归队确认」按钮 */
 function canConfirmBack(row) {
   return !!row && row.rowColor === 'RED' && !row.backed && canOperate(row)
 }
@@ -1035,7 +1035,7 @@ async function confirmBack(row) {
   }
 }
 
-/** 已归队记录在「已归队 / 全部」筛选下也能直接撤销*/
+/** 已归队记录在「已归队 / 全部」筛选下也能直接撤销 */
 async function unbackRow(row) {
   try {
     await ElMessageBox.confirm(
@@ -1140,7 +1140,7 @@ function nowMinute() {
 
 /**
  * 后端返回的 结构 → 列表行（camelCase / snake_case 都认；旧结构尽力兼容）。
- * category 缺失时由 type_code 推导（的推导关系，前端不再让用户选两次）。
+ * category 缺失时由 type_code 推导。
  */
 function normalizeRow(r) {
   const typeCode = r.typeCode || r.type_code || typeCodeOf(r.typeName || r.type_name || '') || ''
@@ -1164,7 +1164,7 @@ function normalizeRow(r) {
     rowColor: String(r.rowColor || r.row_color || '').toUpperCase(),
     orgId: r.orgId ?? r.org_id ?? null,
     orgName: r.orgName || r.org_name || '',
-    /* ：审核流字段（驼峰/下划线都认；后端未就绪时留空，显示层走本机兜底默认 PENDING） */
+    /*：审核流字段（驼峰/下划线都认；后端未就绪时留空，显示层走本机兜底默认 PENDING） */
     reviewStatus: normReview(r.reviewStatus || r.review_status || r.reviewState || ''),
     reviewNote: r.reviewNote || r.review_note || '',
     reviewedBy: r.reviewedBy ?? r.reviewed_by ?? null,
@@ -1209,7 +1209,7 @@ const filteredRows = computed(() => {
  * 前端不再自行按时间推算颜色，避免和后端判定口径分叉。
  */
 function rowClass({ row }) {
-  // 「未到时间」的行还没发生，不给红/黄整行底色
+  //「未到时间」的行还没发生，不给红/黄整行底色
   if (phase.value === 'upcoming') return ''
   if (row.rowColor === 'RED') return 'row-red'
   if (row.rowColor === 'YELLOW') return 'row-yellow'
@@ -1449,7 +1449,7 @@ function openEdit(row) {
   formVisible.value = true
 }
 
-/** ：中心/管理员切换单位后，重新拉该单位名册并清空已选人员 */
+/**：中心/管理员切换单位后，重新拉该单位名册并清空已选人员 */
 function onFormUnitChange(val) {
   form.personId = null
   form.position = ''
@@ -1490,7 +1490,7 @@ function saveLocal(payload) {
     position: p?.position || '',
     orgId: Number(orgFilter.value || auth.orgId) || null,
     orgName: orgNameOf(orgFilter.value || auth.orgId) || auth.orgName || '',
-    /* ：中心/管理员自己录入＝直接通过；分队/技术组提交＝待审核 */
+    /*：中心/管理员自己录入＝直接通过；分队/技术组提交＝待审核 */
     reviewStatus: needUnitPick.value ? 'APPROVED' : 'PENDING',
     reviewNote: ''
   }
@@ -1840,7 +1840,7 @@ onMounted(async () => {
   hiddenCols.value = loadHiddenCols()
   reviewOverrides.value = lsGet(REVIEW_STORE_KEY, {}) || {}
   await loadOrgs()
-  // 分队/技术组默认只看本单位；中心与管理员默认看全部单位（：中心可见所有单位）
+  // 分队/技术组默认只看本单位；中心与管理员默认看全部单位
   if (auth.isUnit && auth.orgId) orgFilter.value = Number(auth.orgId)
   await reload()
   await bindScroller()
@@ -1860,7 +1860,7 @@ defineExpose({
   pendingCount,
   visibleColumns,
   hiddenCols,
-  // /归队相关
+  // §44/§45 归队相关
   backedFilter,
   backedCount,
   // 相位分段
@@ -2111,7 +2111,7 @@ defineExpose({
   min-width: 0;
 }
 
-/* /行内文字标识：红行「今日归队」、黄行「明日离队」（姓名单元格小字） */
+/* §44.1/§44.5 行内文字标识：红行「今日归队」、黄行「明日离队」（姓名单元格小字） */
 .row-flag {
   display: inline-flex;
   align-items: center;
@@ -2144,7 +2144,7 @@ defineExpose({
   line-height: 1.5;
 }
 
-/* 数字/时间：17px + tabular-nums（等宽对齐） */
+/* 数字/时间：17px + tabular-nums */
 .cell-num {
   display: block;
   font-size: 17px;
@@ -2266,7 +2266,7 @@ defineExpose({
   border-color: #e0e5eb;
 }
 
-/* 退回原因：填报单位视角的小字*/
+/* 退回原因：填报单位视角的小字 */
 .rev-note {
   font-size: 16px;
   line-height: 1.4;
@@ -2363,7 +2363,7 @@ defineExpose({
   white-space: nowrap;
 }
 
-/* 「未到时间」：类型旁灰字「MM-DD 起」 */
+/*「未到时间」：类型旁灰字「MM-DD 起」 */
 .tp-start {
   font-size: 16px;
   font-weight: 600;

@@ -21,7 +21,7 @@ public interface PersonStatusRepository extends JpaRepository<PersonStatus, Long
     /** 按姓名导入时取该人员的最新一条记录（有则 update，无则 insert） */
     Optional<PersonStatus> findFirstByPersonIdAndOrgIdOrderByFillTimeDescIdDesc(Long personId, Long orgId);
 
-    /** ：人员列表一次批量取状态，避免 N+1。 */
+    /**：人员列表一次批量取状态，避免 N+1。 */
     List<PersonStatus> findByPersonIdInOrderByFillTimeDescIdDesc(Collection<Long> personIds);
 
     void deleteByPersonId(Long personId);

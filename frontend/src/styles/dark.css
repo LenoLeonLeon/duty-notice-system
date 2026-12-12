@@ -1,0 +1,276 @@
+/* ============================================================
+   深色模式补丁
+   Element Plus 自己的暗色变量由 theme-chalk/dark/css-vars.css 提供，
+   这里只处理两件事：
+     1) 项目自定义的 CSS 变量（brand / page-bg / 卡片等）
+     2) 组件里写死的浅色（#fff / #fafafa / 浅灰边框、深色文字）
+   所有规则都以 html.dark 开头，浅色模式完全不受影响。
+   ============================================================ */
+
+html.dark {
+  /* 顶栏/主色块继续用深蓝；只是把「用作文字的蓝色」在下面单独提亮 */
+  --brand-soft: #1d2a36;
+
+  --page-bg: #12161b;
+  --card-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+
+  /* 状态标签：底色压深、文字提亮，保持可辨识 */
+  --tag-run-bg: #222b34;
+  --tag-run-fg: #a8b7c7;
+  --tag-long-bg: #1b3247;
+  --tag-long-fg: #8fc4ee;
+  --tag-short-bg: #3a2a17;
+  --tag-short-fg: #f0b06a;
+  --tag-done-bg: #163224;
+  --tag-done-fg: #64d18a;
+  --tag-viewed-bg: #12333a;
+  --tag-viewed-fg: #56c8dd;
+}
+
+/* ——— 页面骨架 ——— */
+html.dark body,
+html.dark #app {
+  background: #12161b;
+  color: #e6e9ee;
+}
+
+html.dark .main {
+  background: #12161b;
+}
+
+/* ——— 卡片 / 面板 ——— */
+html.dark .el-card,
+html.dark .el-card__body,
+html.dark .el-card__header,
+html.dark .notepad,
+html.dark .notepad-collapsed,
+html.dark .np-editor,
+html.dark .np-area,
+html.dark .np-tool,
+html.dark .chart-item,
+html.dark .stat.slim,
+html.dark .week-block,
+html.dark .rt-row,
+html.dark .row-head,
+html.dark .login-box,
+html.dark .el-dialog,
+html.dark .el-drawer,
+html.dark .el-message-box {
+  background: #1a1f26 !important;
+  border-color: #2b333d !important;
+  color: #e6e9ee;
+}
+
+/* 表格：EP 暗色变量会处理大部分，这里补斑马纹与无数据的底色 */
+html.dark .el-table,
+html.dark .el-table tr,
+html.dark .el-table__inner-wrapper,
+html.dark .el-table__body-wrapper {
+  background: #1a1f26;
+  color: #dfe4ea;
+}
+
+html.dark .el-table th.el-table__cell {
+  background: #222a33 !important;
+  color: #cfd7e2;
+}
+
+html.dark .el-table td.el-table__cell {
+  border-color: #2b333d !important;
+}
+
+html.dark .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: #1f262f !important;
+}
+
+html.dark .el-table__body tr:hover > td.el-table__cell {
+  background: #23303c !important;
+}
+
+/* ——— 输入 / 下拉 / 日期 ——— */
+html.dark .el-input__wrapper,
+html.dark .el-textarea__inner,
+html.dark .el-select__wrapper {
+  background: #131a20;
+  box-shadow: 0 0 0 1px #303a45 inset;
+  color: #e6e9ee;
+}
+
+html.dark .el-input__inner,
+html.dark .el-textarea__inner {
+  color: #e6e9ee;
+}
+
+/* ——— 文字层级 ——— */
+html.dark .page-title,
+html.dark .section-title,
+html.dark .np-title,
+html.dark .panel-title,
+html.dark .stat-label,
+html.dark .chart-cap,
+html.dark .el-descriptions__label,
+html.dark .el-descriptions__content {
+  color: #e8ecf2;
+}
+
+html.dark .muted,
+html.dark .hint,
+html.dark .np-hint,
+html.dark .np-status,
+html.dark .stat-sub,
+html.dark .foot-hint,
+html.dark .empty-text,
+html.dark .empty-hint {
+  color: #8d97a6;
+}
+
+/* ——— 记事本（富文本）——— */
+html.dark .np-body {
+  background: #131a20;
+  color: #e6e9ee;
+}
+
+html.dark .np-body.empty::before {
+  color: #6b7686;
+}
+
+html.dark .np-tools {
+  background: #161c23;
+  border-bottom-color: #2b333d;
+}
+
+html.dark .np-tool {
+  color: #9cc7ea;
+  border-color: #303a45;
+}
+
+html.dark .np-tool:hover {
+  background: #202a34;
+}
+
+html.dark .np-body hr {
+  border-top-color: #39434f;
+}
+
+/* ——— 内容折叠框 ——— */
+html.dark .body-text,
+html.dark .body-box.is-clamped,
+html.dark .content-box {
+  background: #161c23;
+  border-color: #2b333d;
+  color: #dfe4ea;
+}
+
+html.dark .body-box.is-clamped::after {
+  background: linear-gradient(180deg, rgba(22, 28, 35, 0), #161c23);
+}
+
+html.dark .content-box.long:not(.open)::after {
+  background: linear-gradient(180deg, rgba(26, 31, 38, 0), #1a1f26);
+}
+
+html.dark .content-box.long:not(.open)::-webkit-scrollbar-track {
+  background: #232b34;
+}
+
+html.dark .content-box.long:not(.open)::-webkit-scrollbar-thumb {
+  background: #46525f;
+}
+
+/* ——— 悬浮按钮 ——— */
+html.dark .fab-top {
+  background: #1f2731;
+  border-color: #33404d;
+  color: #9cc7ea;
+}
+
+html.dark .fab-top:hover {
+  background: #26313c;
+}
+
+/* ——— 离线提示条（保持暖色，压暗一档）——— */
+html.dark .offline-bar {
+  background: #2a2113;
+  border-color: #4a3a1c;
+  border-left-color: #c98a1a;
+  color: #f0c877;
+}
+
+html.dark .offline-bar .ob-sub {
+  color: #c8a75c;
+}
+
+/* ——— 分隔线 / 边框统一 ——— */
+html.dark .bar,
+html.dark .np-block,
+html.dark .status-line,
+html.dark .filters {
+  border-color: #2b333d;
+}
+
+/* ——— 通知态势图表 ——— */
+html.dark .charts-block {
+  background: linear-gradient(180deg, #171d24 0%, #141a20 100%);
+  border-color: #2b333d;
+}
+
+html.dark .chart-item {
+  background: #1a1f26;
+  border-color: #2b333d;
+}
+
+html.dark .ring-sub {
+  fill: #8d97a6;
+}
+
+/* ——— 登录页 ——— */
+html.dark .login-wrap {
+  background: #0e1216;
+}
+
+/* ——— 滚动条 ——— */
+html.dark ::-webkit-scrollbar-track {
+  background: #161c23;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #3a4550;
+  border-radius: 6px;
+}
+
+/* ——— 顶栏保持深蓝，只把其中的品牌色文字提亮 ——— */
+html.dark .header {
+  background: #10202e;
+  border-bottom: 1px solid #1d2f3f;
+}
+
+html.dark .nav-link.active {
+  color: #9ecbf0;
+}
+
+/* ——— 表格正文：标题 / 批注 / 正文片段 / 时间 ——— */
+html.dark .notice-table td.el-table__cell,
+html.dark .title-text,
+html.dark .title-line,
+html.dark .content-inner,
+html.dark .note-cell,
+html.dark .an-level,
+html.dark .nl-lb,
+html.dark .node-time,
+html.dark .date-cell,
+html.dark .el-descriptions__body {
+  color: #dfe4ea;
+}
+
+html.dark .an-level {
+  color: #8d97a6;
+}
+
+/* ——— 列表上方统计行 ——— */
+html.dark .status-line {
+  color: #9aa4b2;
+}
+
+html.dark .status-line .total {
+  color: #e8ecf2;
+}

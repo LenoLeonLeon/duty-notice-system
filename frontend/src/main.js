@@ -4,11 +4,17 @@ import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import 'element-plus/dist/index.css'
 import './styles/global.css'
+import 'element-plus/theme-chalk/dark/css-vars.css'
+import './styles/dark.css'
 
 import App from './App.vue'
 import router from './router/index.js'
 import { setUnauthorizedHandler } from './api/http.js'
 import { useAuthStore } from './stores/auth.js'
+import { initTheme } from './utils/theme.js'
+
+//：应用挂载前先把主题类打上
+initTheme()
 
 const app = createApp(App)
 app.use(createPinia())

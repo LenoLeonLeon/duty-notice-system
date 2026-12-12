@@ -85,7 +85,7 @@ public class SchemaUpgradeService implements ApplicationRunner {
      * 「annotation 已有同键行」的来源行不参与插入 —— 第一次跑完每条 remark 都有了同键行，
      * 第二次执行命中 0 行，是空转（外加 {@code uk_notice_annotation_notice_user} 唯一约束兜底）。
      *
-     * <p>迁移后 {@code notice_remark} 不再读写，表保留不删（/）。
+     * <p>迁移后 {@code notice_remark} 不再读写，表保留不删。
      */
     private void upgradeRemarkToAnnotation() {
         if (!tableExists("notice_remark")) {
@@ -116,9 +116,9 @@ public class SchemaUpgradeService implements ApplicationRunner {
                         + "  select 1 from notice_annotation a "
                         + "  where a.notice_id = r.notice_id and a.user_id = r.user_id)");
         if (migrated > 0) {
-            log.warn("notice_remark → notice_annotation 迁移 {} 条（，补 org_id/level）", migrated);
+            log.warn("notice_remark → notice_annotation 迁移 {} 条", migrated);
         } else {
-            log.info("notice_remark → notice_annotation 无待迁移行（幂等空转，）");
+            log.info("notice_remark → notice_annotation 无待迁移行");
         }
         if (skipped != null && skipped > 0) {
             log.warn("notice_remark 中作者为 ADMIN/HQ 的 {} 条按 跳过不迁移（中心级以 note 为准）",

@@ -183,7 +183,7 @@
     el.className = "msg" + (kind ? " " + kind : "");
   }
 
-  /* 后端一律 HTTP 200，业务结果看 body.code（契约 13.4） */
+  /* 后端一律 HTTP 200，业务结果看 body.code */
   function api(path, options) {
     options = options || {};
     var headers = options.headers || {};

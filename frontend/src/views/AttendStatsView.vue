@@ -912,7 +912,7 @@ onMounted(load)
   word-break: break-word;
 }
 
-/* 「永不截断」：这里原本有 4 行 line-clamp，已删除 */
+/* 第 20 节「永不截断」：这里原本有 4 行 line-clamp，已删除 */
 .cell-item:hover .cell-line {
   text-decoration: underline;
 }

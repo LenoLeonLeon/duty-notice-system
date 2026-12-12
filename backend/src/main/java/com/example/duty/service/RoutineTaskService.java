@@ -34,7 +34,7 @@ import java.util.Objects;
 /**
  * 经常性工作。
  *
- * <p>「约定时间」有两种表达：{@code due_rule + due_time}（，非 DAILY 周期的推荐形态，
+ * <p>「约定时间」有两种表达：{@code due_rule + due_time}（§48.2，非 DAILY 周期的推荐形态，
  * 由规则相对今天解析出下一次日期）与旧的 {@code due_date + due_time}（存量数据，
  * {@code due_rule} 为空时生效，不迁移）。{@code period} 只在 {@code cycle=DAILY} 时有意义。
  *
@@ -536,7 +536,7 @@ public class RoutineTaskService {
             t.setOwnerUserId(owner == null ? u.userId() : owner);
         }
         // due_rule 非空时 due_date 由规则解析：列为 NOT NULL，落一份「创建时」快照，
-        // 读取时再按今天重算（每天自然滚动），所以快照不会成为对外口径
+        // 读取时再按今天重算，所以快照不会成为对外口径
         if (t.getDueRule() != null) {
             t.setDueDate(resolveByRule(t.getCycle(), t.getDueRule(), LocalDate.now()));
         }
@@ -599,7 +599,7 @@ public class RoutineTaskService {
     /**
      * 解析一条工作的「本周期 / 下一周期」约定时间。
      *
-     * <p>算法（与契约 49.2 一一对应）：
+     * <p>算法：
      * <ol>
      *   <li>{@code anchor = max(today, next_from 或 today)}</li>
      *   <li>有 {@code due_rule} → 从 anchor 起算第一个 {@code >= anchor} 且满足规则的日期</li>
@@ -624,7 +624,7 @@ public class RoutineTaskService {
         if (rule != null) {
             date = resolveByRule(t.getCycle(), rule, anchor);
         } else if (RoutineTask.CYCLE_DAILY.equals(t.getCycle())) {
-            // DAILY 每天一次：不读 due_date，按 anchor 滚动（所有周期行为统一）
+            // DAILY 每天一次：不读 due_date，按 anchor 滚动
             date = anchor;
         } else {
             // 兼容路径：没有规则的存量数据仍以 due_date 为准
@@ -729,7 +729,7 @@ public class RoutineTaskService {
         m.put("cycleText", CYCLE_TEXT.getOrDefault(t.getCycle(), t.getCycle()));
         m.put("period", t.getPeriod());
         m.put("periodText", t.getPeriod() == null ? null : PERIOD_TEXT.get(t.getPeriod()));
-        // ：dueRule / 规则文案 / 解析出的具体日期，dueDate·dueAt·notifyAt 一律按解析结果给
+        //：dueRule / 规则文案 / 解析出的具体日期，dueDate·dueAt·notifyAt 一律按解析结果给
         m.put("dueRule", t.getDueRule());
         m.put("dueRuleText", t.getDueRule() == null ? null : RULE_TEXT.get(t.getDueRule()));
         m.put("dueDateResolved", r.date == null ? null : r.date.format(DATE_FMT));
@@ -742,7 +742,7 @@ public class RoutineTaskService {
         m.put("notify", prompting);
         m.put("done", done);
         m.put("doneAt", t.getDoneAt() == null ? null : t.getDoneAt().format(OUT_FMT));
-        // /49.3：本周期完成时间、下次起算锚点、启用状态、本周期是否已完成
+        // §49.2/49.3：本周期完成时间、下次起算锚点、启用状态、本周期是否已完成
         m.put("lastDoneAt", t.getLastDoneAt() == null ? null : t.getLastDoneAt().format(OUT_FMT));
         m.put("nextFrom", t.getNextFrom() == null ? null : t.getNextFrom().format(DATE_FMT));
         m.put("enabled", enabled);

@@ -13,7 +13,7 @@ import java.util.Map;
  * 通知态势接口。
  *
  * <p>与 {@link NoticeController} 共用 {@code /api/notices} 前缀，但端点独立：
- * 列表/详情/写操作一行不改（明确不扩散改动）。
+ * 列表/详情/写操作一行不改。
  * <p>仅 {@code GUEST} 可用，其它角色 403「通知态势仅访客可用」；纯读，无副作用。
  */
 @RestController

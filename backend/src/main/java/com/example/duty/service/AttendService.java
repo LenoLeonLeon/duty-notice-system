@@ -76,14 +76,14 @@ public class AttendService {
                            LocalDate from, LocalDate to) {
     }
 
-    /** ：清单里的日期文字，单日直接写日期，跨天写成「起~止」。 */
+    /**：清单里的日期文字，单日直接写日期，跨天写成「起~止」。 */
     private String dateRangeText(AttendRecord r) {
         LocalDate s = r.getStartDate();
         LocalDate e = r.getEndDate() == null ? s : r.getEndDate();
         return s.equals(e) ? s.toString() : s + "~" + e;
     }
 
-    /** ：清单里的工作内容，带类型前缀与具体时间（如「【会议】战备会（09:00-11:30）」）。 */
+    /**：清单里的工作内容，带类型前缀与具体时间（如「【会议】战备会（09:00-11:30）」）。 */
     private String listText(AttendRecord r) {
         String prefix = AttendRecord.TYPE_TASK.equals(r.getType()) ? "【任务】" : "【会议】";
         String time = (r.getTimeText() == null || r.getTimeText().isBlank())
@@ -239,7 +239,7 @@ public class AttendService {
         if (content != null) {
             r.setContent(requireContent(content));
         }
-        // ：传了就改（传空串即清空），不传保持原值
+        //：传了就改（传空串即清空），不传保持原值
         if (body.containsKey("timeText") || body.containsKey("time_text")) {
             r.setTimeText(clipTimeText(Json.str(body, "timeText", "time_text")));
         }
@@ -273,7 +273,7 @@ public class AttendService {
             Sheet sheet = wb.createSheet("参会任务统计表");
             Styles st = new Styles(wb);
 
-            // ：导出改成人员清单（姓名 / 日期 / 工作内容），不再输出日期矩阵，
+            //：导出改成人员清单（姓名 / 日期 / 工作内容），不再输出日期矩阵，
             // 因为用户只需要「所有人的姓名 + 所做工作 + 日期」，日历式表格对他的用途太重。
             Row head = sheet.createRow(0);
             String[] heads = {"姓名", "日期", "工作内容"};
@@ -447,7 +447,7 @@ public class AttendService {
 
         LocalDate lo = null;
         LocalDate hi = null;
-        // ：给了完整 from/to 就按该区间铺满每一天（即使范围内没记录也要出格子）；
+        //：给了完整 from/to 就按该区间铺满每一天（即使范围内没记录也要出格子）；
         // 否则才退回「由记录决定跨度」，并允许单边裁剪。
         if (f.from() != null && f.to() != null) {
             lo = f.from();
@@ -475,7 +475,7 @@ public class AttendService {
             hi = null;
         }
 
-        // ：跨度上限 92 天，避免一次渲染几百列
+        //：跨度上限 92 天，避免一次渲染几百列
         if (lo != null && hi != null && lo.plusDays(92).isBefore(hi)) {
             hi = lo.plusDays(92);
         }

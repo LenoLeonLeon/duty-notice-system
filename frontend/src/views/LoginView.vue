@@ -62,7 +62,9 @@ async function onSubmit() {
     const user = await auth.login(form.username.trim(), form.password)
     ElMessage.success(`登录成功：${user?.displayName || form.username}`)
     const redirect = route.query.redirect
-    router.replace(typeof redirect === 'string' && redirect ? redirect : '/notices')
+    // 领导（访客）登录后默认落到「通知态势」，其它角色仍进通知列表
+    const home = auth.isVisitor ? '/notice-dashboard' : '/notices'
+    router.replace(typeof redirect === 'string' && redirect ? redirect : home)
   } catch (e) {
     // 明确错误提示（后端 message 直接透出）
     errorMsg.value = e?.message || '登录失败，请检查用户名或密码'

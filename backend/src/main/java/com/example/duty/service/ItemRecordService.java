@@ -18,7 +18,7 @@ import java.util.Map;
  * 事项记录。
  *
  * <p>权限：读 —— ADMIN / HQ / DEPT / GUEST 都可；写（增/改/删）——
- * ADMIN / HQ / DEPT 可，**GUEST 只读**（沿用 只读原则，文案「访客账号为只读，仅可使用记事本」）。
+ * ADMIN / HQ / DEPT 可，**GUEST 只读**。
  *
  * <p>隔离：user_id 一律取自登录态，任何入参里的 userId 都被忽略；
  * 定位/改/删都带 user_id 条件，A 账号碰不到 B 账号的行。
