@@ -26,10 +26,19 @@
           <NotepadEditor
             v-model="npContent"
             class="np-editor-host-page"
+            :style="{ height: npHeight + 'px' }"
             placeholder="随手记点什么…（打字自动保存，不用点保存）"
             @update:model-value="onNotepadInput"
             @blur="flushNotepad"
           />
+          <!-- 拖动这条把手可上下调整记事本高度；双击恢复默认 -->
+          <div
+            class="np-resizer"
+            data-testid="notepad-resizer"
+            title="拖动可调整记事本高度，双击恢复默认"
+            @pointerdown="startNpResize"
+            @dblclick="resetNpHeight"
+          ><span class="np-resizer-grip"></span></div>
           <div v-if="npError" class="np-error">{{ npError }}</div>
         </div>
 
@@ -68,6 +77,54 @@ const npContent = computed({
   get: () => np.content,
   set: (v) => np.setContent(v)
 })
+/**：记事本高度可拖动，记住上次的值，双击恢复默认 */
+const NP_HEIGHT_KEY = 'duty_item_notepad_height'
+const NP_HEIGHT_DEFAULT = 210
+const NP_HEIGHT_MIN = 140
+function readNpHeight() {
+  try {
+    const v = Number(localStorage.getItem(NP_HEIGHT_KEY))
+    if (Number.isFinite(v) && v >= NP_HEIGHT_MIN) return v
+  } catch (e) {
+    /* 忽略：用默认值 */
+  }
+  return NP_HEIGHT_DEFAULT
+}
+function saveNpHeight() {
+  try {
+    localStorage.setItem(NP_HEIGHT_KEY, String(npHeight.value))
+  } catch (e) {
+    /* 忽略：只是不记忆 */
+  }
+}
+const npHeight = ref(readNpHeight())
+
+/** 向上拖变大、向下拖变小，范围 140px ~ 七成屏高 */
+function startNpResize(e) {
+  const startY = e.clientY
+  const startH = npHeight.value
+  const maxH = Math.round((window.innerHeight || 800) * 0.7)
+  const onMove = (ev) => {
+    const next = Math.round(startH + (ev.clientY - startY))
+    npHeight.value = Math.min(maxH, Math.max(NP_HEIGHT_MIN, next))
+  }
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onUp)
+    saveNpHeight()
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
+  if (e.pointerType) e.preventDefault()
+}
+
+function resetNpHeight() {
+  npHeight.value = NP_HEIGHT_DEFAULT
+  saveNpHeight()
+}
+
 const npStatus = ref('idle') // idle | saving | saved | error
 const npError = ref('')
 let npDebounce = null
@@ -243,9 +300,34 @@ onUnmounted(() => {
 
 /* 6 行 × 18px × 1.7 ≈ 184px，再留上下内边距；超出内部滚动 */
 /*：页面记事本编辑器高度与原 textarea 相当 */
+/*：高度由外层 style 决定，内部不再自己限高 */
 .np-editor-host-page :deep(.np-body) {
-  min-height: 190px;
-  max-height: 320px;
+  min-height: 0;
+  max-height: none;
+}
+
+/* 拖拽把手：贴着编辑器下沿 */
+.np-resizer {
+  height: 14px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  user-select: none;
+  touch-action: none;
+}
+
+.np-resizer-grip {
+  width: 54px;
+  height: 4px;
+  border-radius: 999px;
+  background: #d6dee8;
+  transition: background-color 0.15s ease;
+}
+
+.np-resizer:hover .np-resizer-grip {
+  background: var(--brand, #1f4e79);
 }
 
 .np-area {

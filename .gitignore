@@ -28,3 +28,7 @@ logs/
 backups/
 .env
 .env.local
+
+# 本地临时验证产物（截图/备份/演示配置），不发布
+.tmp-*
+**/.tmp-*

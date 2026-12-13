@@ -2,6 +2,34 @@
 
 All notable changes to this project are documented here.
 
+## v2.1.1 — 2026-12-13
+
+Follow-up release: column widths are remembered, the notepad is resizable, and the personnel
+availability table gains a row number.
+
+### Added
+
+- **Column widths are remembered.** Drag a column border once and the width survives refreshes,
+  paging, filtering and re-login. Implemented once for every table by wrapping `el-table`
+  (18 tables, zero per-page changes); widths are keyed by page + column set and stored in
+  `localStorage`. The notice list keeps its own wider set of persisted widths.
+- **Resizable notepad on the item-records page.** A grab handle under the editor lets you drag the
+  notepad taller or shorter (140 px up to 70 % of the viewport); double-clicking it restores the
+  default 210 px. The height is remembered per browser.
+- **Row number column on the personnel availability table**, fixed as the first column and
+  numbering 1..n in the current sort order.
+
+### Fixed
+
+- **Notepad was squeezed to half height on the notices page.** The rich-text editor carried its own
+  `max-height: 48vh`, so inside the floating panel it rendered at half size. The editor no longer
+  caps itself; the panel fills its column and the item-records page controls its own height.
+- **Wrapping `el-table` hid the table methods.** Pages call `clearSelection` /
+  `toggleRowSelection` / `doLayout` on the table ref, which surfaced as an "auto refresh failed"
+  message in the notice list. The wrapper now forwards the inner table's methods.
+
+---
+
 ## v2.1.0 — 2026-12-12
 
 Feature release: dark mode, offline read-only mode, and a set of list/detail usability fixes.

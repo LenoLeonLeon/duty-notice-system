@@ -264,7 +264,8 @@ defineExpose({ focus: focusEditor })
   /* 明确文本光标：contenteditable 在部分环境下 cursor:auto 会显示成默认箭头甚至不可见 */
   cursor: text;
   min-height: 220px;
-  max-height: 48vh;
+  /* 高度交给外层：悬浮面板里 flex:1 撑满整列，页面里由 .np-editor-host-page 自己限高 */
+  max-height: none;
   overflow-y: auto;
   padding: 10px 12px;
   font-size: 17px;

@@ -2,9 +2,31 @@ import { defineStore } from 'pinia'
 
 /**
  * 列表「观看位置」状态：只活在内存里（不写 localStorage / sessionStorage）。
+ * 例外：**列宽**（colOverrides）会持久化到 localStorage —— 用户要求「拖一次以后都不变」，
+ * 其余 Tab / 筛选 / 页码 / 滚动位置仍然刷新即回默认。
  * 作用：详情、编辑页返回列表（含浏览器后退）时恢复 Tab、筛选、页码、滚动位置、列宽。
  * F5 / 重新进入 → store 重建 → 全部回默认（用户明确要求，不要持久化）。
  */
+/**：列宽单独持久化（与浏览状态分开存，互不影响） */
+const WIDTH_KEY = 'duty_notice_col_widths'
+
+function readWidths() {
+  try {
+    const o = JSON.parse(localStorage.getItem(WIDTH_KEY) || '{}')
+    return o && typeof o === 'object' ? o : {}
+  } catch (e) {
+    return {}
+  }
+}
+
+function writeWidths(o) {
+  try {
+    localStorage.setItem(WIDTH_KEY, JSON.stringify(o))
+  } catch (e) {
+    /* 写不进去只是不记忆 */
+  }
+}
+
 export const LIST_DEFAULTS = {
   tab: 'all',
   workTypes: [],
@@ -23,7 +45,7 @@ export const useNoticeListStore = defineStore('noticeList', {
     /** 离开列表时的滚动位置（window.scrollY） */
     scrollTop: 0,
     /** 用户拖拽过的列宽覆盖：{ title: 320, node: 210, ... } */
-    colOverrides: {},
+    colOverrides: readWidths(),
     /**
      * 记事本面板开合：null = 用户还没选过（按窗口宽度自适应），true/false = 用户明确选过。
      * 放在 store 里而不是组件内的模块级变量：面板一开一合会改变文档高度，
@@ -53,7 +75,10 @@ export const useNoticeListStore = defineStore('noticeList', {
     },
     setColWidth(key, width) {
       const w = Math.round(Number(width))
-      if (key && Number.isFinite(w) && w > 0) this.colOverrides[key] = w
+      if (key && Number.isFinite(w) && w > 0) {
+        this.colOverrides[key] = w
+        writeWidths(this.colOverrides)
+      }
     },
     /** 记下「已打开过详情」的通知 id（「有改动」标签本地消失） */
     markChangedCleared(id) {
@@ -63,6 +88,7 @@ export const useNoticeListStore = defineStore('noticeList', {
     reset() {
       // 供「重置列宽」使用：清掉拖拽覆盖，回默认宽度
       this.colOverrides = {}
+      writeWidths({})
     }
   }
 })

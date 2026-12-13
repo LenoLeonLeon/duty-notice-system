@@ -187,6 +187,19 @@
       stripe
       row-key="id"
     >
+      <!-- 序号列：固定在最左，按当前排序 1..n 显示，方便口头点名与核对 -->
+      <el-table-column
+        label="序号"
+        width="76"
+        align="center"
+        class-name="idx-cell"
+        label-class-name="idx-cell"
+      >
+        <template #default="{ $index }">
+          <span class="cell-idx" data-testid="cell-index">{{ $index + 1 }}</span>
+        </template>
+      </el-table-column>
+
       <el-table-column
         v-for="col in visibleColumns"
         :key="col.key"
@@ -2100,6 +2113,14 @@ defineExpose({
 .status-table :deep(.cell) {
   padding: 0 2px;
   line-height: 1.5;
+}
+
+/* 序号 */
+.cell-idx {
+  display: inline-block;
+  min-width: 24px;
+  font-variant-numeric: tabular-nums;
+  color: #6b7686;
 }
 
 .cell-name {
